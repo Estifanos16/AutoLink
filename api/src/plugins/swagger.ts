@@ -17,6 +17,15 @@ export async function swaggerPlugin(app: FastifyInstance): Promise<void> {
           description: 'Local development',
         },
       ],
+      components: {
+        securitySchemes: {
+          bearerAuth: {
+            type: 'http',
+            scheme: 'bearer',
+            bearerFormat: 'JWT',
+          },
+        },
+      },
     },
   });
 

@@ -1,8 +1,13 @@
 import Fastify from 'fastify';
-import type { FastifyInstance } from 'fastify';
+import type { FastifyError, FastifyInstance } from 'fastify';
+import fastifyJwt from '@fastify/jwt';
+import rateLimit from '@fastify/rate-limit';
+import { ZodError } from 'zod';
 import { env } from './config/index.js';
+import { zodErrorHandler } from './plugins/auth.js';
 import { swaggerPlugin } from './plugins/swagger.js';
 import { healthRoutes } from './routes/health.js';
+import { authRoutes } from './routes/auth.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -11,8 +16,28 @@ export async function buildApp(): Promise<FastifyInstance> {
     },
   });
 
-  await app.register(swaggerPlugin);
+  app.setErrorHandler((error: FastifyError, request, reply) => {
+    if (error instanceof ZodError) {
+      return zodErrorHandler(error, reply);
+    }
+    const statusCode = error.statusCode ?? 500;
+    return reply.code(statusCode).send({
+      statusCode,
+      error: error.name === 'Error' ? 'Internal Server Error' : error.name,
+      message: statusCode >= 500 ? 'Internal Server Error' : error.message,
+    });
+  });
+
+  await swaggerPlugin(app);
+  await app.register(fastifyJwt, {
+    secret: env.JWT_SECRET,
+    sign: {
+      expiresIn: env.JWT_EXPIRES_IN,
+    },
+  });
+  await app.register(rateLimit, { global: false });
   await app.register(healthRoutes, { prefix: '/api/v1' });
+  await app.register(authRoutes, { prefix: '/api/v1/auth' });
 
   return app;
 }

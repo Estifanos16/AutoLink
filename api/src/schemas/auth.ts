@@ -1,0 +1,70 @@
+import { z } from 'zod';
+
+const phoneSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.replace(/[\s\-()]/g, ''))
+  .pipe(
+    z
+      .string()
+      .regex(/^\+?[0-9]{7,15}$/, 'Phone must be 7-15 digits, optionally starting with +'),
+  );
+
+const emailSchema = z
+  .string()
+  .trim()
+  .transform((v) => v.toLowerCase())
+  .pipe(z.email('Invalid email address').max(255));
+
+const registerObject = z.object({
+  name: z.string().trim().min(1).max(120),
+  password: z.string().min(8).max(128),
+  email: emailSchema.optional(),
+  phone: phoneSchema.optional(),
+});
+
+export const registerSchema = registerObject.refine(
+  (d) => d.email !== undefined || d.phone !== undefined,
+  { message: 'Either email or phone is required' },
+);
+
+export const loginSchema = z.object({
+  identifier: z.string().trim().min(1).max(255),
+  password: z.string().min(1).max(128),
+});
+
+const updateProfileObject = z.object({
+  name: z.string().trim().min(1).max(120).optional(),
+  email: emailSchema.optional(),
+  phone: phoneSchema.optional(),
+});
+
+export const updateProfileSchema = updateProfileObject.refine(
+  (d) => Object.values(d).some((v) => v !== undefined),
+  { message: 'At least one field must be provided' },
+);
+
+// Documentation-only schemas (no transforms/refinements) for Swagger + Ajv.
+export const registerDocSchema = z.object({
+  name: z.string(),
+  password: z
+    .string()
+    .describe('Write-only. Minimum 8 characters. Never returned by the API.'),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+});
+
+export const loginDocSchema = z.object({
+  identifier: z.string().describe('Email address or phone number'),
+  password: z.string().describe('Write-only.'),
+});
+
+export const updateProfileDocSchema = z.object({
+  name: z.string().optional(),
+  email: z.string().optional(),
+  phone: z.string().optional(),
+});
+
+export type RegisterInput = z.infer<typeof registerSchema>;
+export type LoginInput = z.infer<typeof loginSchema>;
+export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;

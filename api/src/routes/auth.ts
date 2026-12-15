@@ -1,0 +1,256 @@
+import type { FastifyInstance } from 'fastify';
+import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
+import { prisma } from '../lib/prisma.js';
+import { hashPassword, verifyPassword } from '../lib/password.js';
+import { authenticate } from '../plugins/auth.js';
+import {
+  loginDocSchema,
+  loginSchema,
+  registerDocSchema,
+  registerSchema,
+  updateProfileDocSchema,
+  updateProfileSchema,
+} from '../schemas/auth.js';
+
+const userSelect = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  role: true,
+  createdAt: true,
+} satisfies Prisma.UserSelect;
+
+type UserDto = Prisma.UserGetPayload<{ select: typeof userSelect }>;
+
+const toUserDto = (user: UserDto) => ({
+  id: user.id,
+  name: user.name,
+  email: user.email,
+  phone: user.phone,
+  role: user.role,
+  createdAt: user.createdAt.toISOString(),
+});
+
+const invalidCredentials = {
+  statusCode: 401,
+  error: 'Unauthorized',
+  message: 'Invalid credentials',
+};
+
+const userDtoJsonSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'string', format: 'uuid' },
+    name: { type: 'string' },
+    email: { type: ['string', 'null'] },
+    phone: { type: ['string', 'null'] },
+    role: { type: 'string', enum: ['DRIVER', 'ADMIN'] },
+    createdAt: { type: 'string', format: 'date-time' },
+  },
+  required: ['id', 'name', 'email', 'phone', 'role', 'createdAt'],
+};
+
+const authResponseJsonSchema = {
+  type: 'object',
+  properties: {
+    user: userDtoJsonSchema,
+    token: { type: 'string', description: 'JWT access token' },
+  },
+  required: ['user', 'token'],
+};
+
+const errorJsonSchema = {
+  type: 'object',
+  properties: {
+    statusCode: { type: 'number' },
+    error: { type: 'string' },
+    message: { type: 'string' },
+  },
+  required: ['statusCode', 'error', 'message'],
+};
+
+const jsonSchema = (schema: z.ZodType) => {
+  const json = z.toJSONSchema(schema, { unrepresentable: 'any' }) as Record<
+    string,
+    unknown
+  >;
+  delete json.$schema;
+  return json;
+};
+
+export async function authRoutes(app: FastifyInstance): Promise<void> {
+  app.post('/register', {
+    config: {
+      // 30 registrations/min/IP: limits bulk account creation while
+      // tolerating shared carrier-grade NAT addresses.
+      rateLimit: { max: 30, timeWindow: '1 minute' },
+    },
+    schema: {
+      tags: ['Auth'],
+      summary: 'Register a new driver account',
+      description:
+        'Creates a DRIVER account. Role is always assigned server-side and cannot be set by the client.',
+      security: [],
+      body: jsonSchema(registerDocSchema),
+      response: {
+        201: authResponseJsonSchema,
+        400: errorJsonSchema,
+        409: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = registerSchema.parse(request.body);
+
+      const existing = await prisma.user.findFirst({
+        where: {
+          OR: [
+            ...(input.email ? [{ email: input.email }] : []),
+            ...(input.phone ? [{ phone: input.phone }] : []),
+          ],
+        },
+        select: { id: true },
+      });
+
+      if (existing) {
+        return reply.code(409).send({
+          statusCode: 409,
+          error: 'Conflict',
+          message: 'An account with this email or phone already exists',
+        });
+      }
+
+      const user = await prisma.user.create({
+        data: {
+          name: input.name,
+          email: input.email,
+          phone: input.phone,
+          passwordHash: await hashPassword(input.password),
+        },
+        select: userSelect,
+      });
+
+      const token = app.jwt.sign({ sub: user.id, role: user.role });
+
+      return reply.code(201).send({ user: toUserDto(user), token });
+    },
+  });
+
+  app.post('/login', {
+    config: {
+      // 10 login attempts/min/IP: brakes credential stuffing without
+      // blocking legitimate retries.
+      rateLimit: { max: 10, timeWindow: '1 minute' },
+    },
+    schema: {
+      tags: ['Auth'],
+      summary: 'Log in with email or phone',
+      description:
+        'Returns a JWT access token and the user profile. Works for DRIVER and ADMIN accounts.',
+      security: [],
+      body: jsonSchema(loginDocSchema),
+      response: {
+        200: authResponseJsonSchema,
+        401: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = loginSchema.parse(request.body);
+      const isEmail = input.identifier.includes('@');
+      const identifier = isEmail
+        ? input.identifier.trim().toLowerCase()
+        : input.identifier.replace(/[\s\-()]/g, '');
+
+      const user = await prisma.user.findFirst({
+        where: isEmail ? { email: identifier } : { phone: identifier },
+        select: { ...userSelect, passwordHash: true, isActive: true },
+      });
+
+      const passwordOk =
+        user !== null && (await verifyPassword(input.password, user.passwordHash));
+
+      if (!user || !passwordOk || !user.isActive) {
+        return reply.code(401).send(invalidCredentials);
+      }
+
+      const token = app.jwt.sign({ sub: user.id, role: user.role });
+      const { passwordHash: _ph, isActive: _ia, ...dto } = user;
+
+      return reply.send({ user: toUserDto(dto), token });
+    },
+  });
+
+  app.get('/me', {
+    schema: {
+      tags: ['Auth'],
+      summary: 'Get the authenticated user profile',
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: userDtoJsonSchema,
+        401: errorJsonSchema,
+      },
+    },
+    preHandler: authenticate,
+    handler: async (request) => {
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: request.user.sub },
+        select: userSelect,
+      });
+      return toUserDto(user);
+    },
+  });
+
+  app.patch('/me', {
+    schema: {
+      tags: ['Auth'],
+      summary: 'Update the authenticated user profile',
+      description:
+        'Only name, email and phone may be updated. Role, password and account status cannot be changed here.',
+      security: [{ bearerAuth: [] }],
+      body: jsonSchema(updateProfileDocSchema),
+      response: {
+        200: userDtoJsonSchema,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        409: errorJsonSchema,
+      },
+    },
+    preHandler: authenticate,
+    handler: async (request, reply) => {
+      const input = updateProfileSchema.parse(request.body);
+
+      if (input.email || input.phone) {
+        const conflict = await prisma.user.findFirst({
+          where: {
+            id: { not: request.user.sub },
+            OR: [
+              ...(input.email ? [{ email: input.email }] : []),
+              ...(input.phone ? [{ phone: input.phone }] : []),
+            ],
+          },
+          select: { id: true },
+        });
+        if (conflict) {
+          return reply.code(409).send({
+            statusCode: 409,
+            error: 'Conflict',
+            message: 'The provided email or phone is already in use',
+          });
+        }
+      }
+
+      const user = await prisma.user.update({
+        where: { id: request.user.sub },
+        data: {
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.email !== undefined ? { email: input.email } : {}),
+          ...(input.phone !== undefined ? { phone: input.phone } : {}),
+        },
+        select: userSelect,
+      });
+
+      return toUserDto(user);
+    },
+  });
+}
