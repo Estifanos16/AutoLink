@@ -1,5 +1,4 @@
-// AutoLink API – initial Prisma schema
-// Business models will be added in later milestones.
+// AutoLink API – Package 1 database schema
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +7,88 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  DRIVER
+  ADMIN
+}
+
+enum AssistanceStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+  CANCELLED
+}
+
+model User {
+  id           String              @id @default(uuid()) @db.Uuid
+  name         String
+  email        String?             @unique
+  phone        String?             @unique
+  passwordHash String
+  role         Role                @default(DRIVER)
+  isActive     Boolean             @default(true)
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  assistanceRequests AssistanceRequest[]
+  guides              Guide[]
+}
+
+model VehicleBrand {
+  id        String         @id @default(uuid()) @db.Uuid
+  name      String         @unique
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  models VehicleModel[]
+}
+
+model VehicleModel {
+  id          String       @id @default(uuid()) @db.Uuid
+  name        String
+  description String?
+  brandId     String       @db.Uuid
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  brand VehicleBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
+
+  @@unique([brandId, name])
+  @@index([brandId])
+}
+
+model Guide {
+  id          String    @id @default(uuid()) @db.Uuid
+  title       String
+  slug        String    @unique
+  summary     String?
+  content     String
+  category    String
+  isPublished Boolean   @default(false)
+  publishedAt DateTime?
+  authorId    String?   @db.Uuid
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+
+  @@index([category])
+  @@index([isPublished])
+}
+
+model AssistanceRequest {
+  id          String            @id @default(uuid()) @db.Uuid
+  description String
+  status      AssistanceStatus  @default(OPEN)
+  driverId    String            @db.Uuid
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  driver User @relation(fields: [driverId], references: [id], onDelete: Cascade)
+
+  @@index([driverId])
+  @@index([status])
 }
