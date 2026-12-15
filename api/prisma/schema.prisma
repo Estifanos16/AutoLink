@@ -40,16 +40,20 @@ model User {
 model VehicleBrand {
   id        String         @id @default(uuid()) @db.Uuid
   name      String         @unique
+  isActive  Boolean        @default(true)
   createdAt DateTime       @default(now())
   updatedAt DateTime       @updatedAt
 
   models VehicleModel[]
+
+  @@index([isActive])
 }
 
 model VehicleModel {
   id          String       @id @default(uuid()) @db.Uuid
   name        String
   description String?
+  isActive    Boolean      @default(true)
   brandId     String       @db.Uuid
   createdAt   DateTime     @default(now())
   updatedAt   DateTime     @updatedAt
@@ -58,6 +62,7 @@ model VehicleModel {
 
   @@unique([brandId, name])
   @@index([brandId])
+  @@index([isActive])
 }
 
 model Guide {

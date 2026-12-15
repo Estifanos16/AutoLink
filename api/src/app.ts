@@ -8,6 +8,8 @@ import { zodErrorHandler } from './plugins/auth.js';
 import { swaggerPlugin } from './plugins/swagger.js';
 import { healthRoutes } from './routes/health.js';
 import { authRoutes } from './routes/auth.js';
+import { vehicleRoutes } from './routes/vehicles.js';
+import { adminVehicleRoutes } from './routes/admin-vehicles.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -38,6 +40,8 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(rateLimit, { global: false });
   await app.register(healthRoutes, { prefix: '/api/v1' });
   await app.register(authRoutes, { prefix: '/api/v1/auth' });
+  await app.register(vehicleRoutes, { prefix: '/api/v1/vehicles' });
+  await app.register(adminVehicleRoutes, { prefix: '/api/v1/admin' });
 
   return app;
 }
