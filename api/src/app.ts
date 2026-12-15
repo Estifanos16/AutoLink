@@ -11,6 +11,7 @@ import { authRoutes } from './routes/auth.js';
 import { vehicleRoutes } from './routes/vehicles.js';
 import { adminVehicleRoutes } from './routes/admin-vehicles.js';
 import { guideRoutes } from './routes/guides.js';
+import { adminGuideRoutes } from './routes/admin-guides.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -44,6 +45,7 @@ export async function buildApp(): Promise<FastifyInstance> {
   await app.register(vehicleRoutes, { prefix: '/api/v1/vehicles' });
   await app.register(adminVehicleRoutes, { prefix: '/api/v1/admin' });
   await app.register(guideRoutes, { prefix: '/api/v1/guides' });
+  await app.register(adminGuideRoutes, { prefix: '/api/v1/admin/guides' });
 
   return app;
 }
