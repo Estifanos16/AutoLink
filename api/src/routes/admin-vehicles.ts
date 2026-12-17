@@ -2,9 +2,13 @@ import type { FastifyInstance } from 'fastify';
 import { Prisma } from '@prisma/client';
 import { Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { jsonSchema } from '../lib/json-schema.js';
+import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { requireRole, sendError } from '../plugins/auth.js';
 import {
+  adminBrandListDocSchema,
+  adminBrandListQuerySchema,
+  adminModelListDocSchema,
+  adminModelListQuerySchema,
   brandCreateDocSchema,
   brandCreateSchema,
   brandJsonSchema,
@@ -16,6 +20,8 @@ import {
   modelJsonSchema,
   modelUpdateSchema,
   modelWriteDocSchema,
+  paginatedBrandsResponse,
+  paginatedModelsResponse,
   uuidSchema,
 } from '../schemas/vehicles.js';
 
@@ -47,6 +53,87 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function adminVehicleRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireRole(Role.ADMIN));
+
+  app.get('/vehicles/brands', {
+    schema: {
+      tags: ['Admin - Vehicles'],
+      summary: 'List all vehicle brands (admin)',
+      description:
+        'Returns all brands including inactive ones, with optional name search and pagination.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(adminBrandListDocSchema),
+      response: {
+        200: paginatedBrandsResponse,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request) => {
+      const { page, pageSize, search } = adminBrandListQuerySchema.parse(
+        request.query,
+      );
+
+      const where = search
+        ? { name: { contains: search, mode: 'insensitive' as const } }
+        : {};
+
+      const [data, total] = await Promise.all([
+        prisma.vehicleBrand.findMany({
+          where,
+          select: brandSelect,
+          orderBy: { name: 'asc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.vehicleBrand.count({ where }),
+      ]);
+
+      return { data, pagination: paginationMeta(page, pageSize, total) };
+    },
+  });
+
+  app.get('/vehicles/models', {
+    schema: {
+      tags: ['Admin - Vehicles'],
+      summary: 'List all vehicle models (admin)',
+      description:
+        'Returns all models including inactive ones. Supports search, brandId and isActive filters plus pagination.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(adminModelListDocSchema),
+      response: {
+        200: paginatedModelsResponse,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request) => {
+      const { page, pageSize, search, brandId, isActive } =
+        adminModelListQuerySchema.parse(request.query);
+
+      const where = {
+        ...(brandId ? { brandId } : {}),
+        ...(isActive !== undefined ? { isActive } : {}),
+        ...(search
+          ? { name: { contains: search, mode: 'insensitive' as const } }
+          : {}),
+      };
+
+      const [data, total] = await Promise.all([
+        prisma.vehicleModel.findMany({
+          where,
+          select: modelSelect,
+          orderBy: { name: 'asc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.vehicleModel.count({ where }),
+      ]);
+
+      return { data, pagination: paginationMeta(page, pageSize, total) };
+    },
+  });
 
   app.post('/brands', {
     schema: {

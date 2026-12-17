@@ -1,9 +1,11 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
-import { jsonSchema } from '../lib/json-schema.js';
+import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { requireRole, sendError } from '../plugins/auth.js';
 import {
+  adminGuideListDocSchema,
+  adminGuideListQuerySchema,
   errorJsonSchema,
   guideCreateSchema,
   guideJsonSchema,
@@ -11,6 +13,7 @@ import {
   guideStatusSchema,
   guideUpdateSchema,
   guideWriteDocSchema,
+  paginatedAdminGuidesResponse,
 } from '../schemas/guides.js';
 import { uuidSchema } from '../schemas/vehicles.js';
 
@@ -56,6 +59,86 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireRole(Role.ADMIN));
+
+  app.get('/', {
+    schema: {
+      tags: ['Admin - Guides'],
+      summary: 'List all guides (admin)',
+      description:
+        'Returns published and unpublished guides with search, category and isPublished filters plus pagination.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(adminGuideListDocSchema),
+      response: {
+        200: paginatedAdminGuidesResponse,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request) => {
+      const { page, pageSize, search, category, isPublished } =
+        adminGuideListQuerySchema.parse(request.query);
+
+      const where = {
+        ...(category ? { category } : {}),
+        ...(isPublished !== undefined ? { isPublished } : {}),
+        ...(search
+          ? {
+              OR: [
+                { title: { contains: search, mode: 'insensitive' as const } },
+                { content: { contains: search, mode: 'insensitive' as const } },
+              ],
+            }
+          : {}),
+      };
+
+      const [data, total] = await Promise.all([
+        prisma.guide.findMany({
+          where,
+          select: guideSelect,
+          orderBy: { updatedAt: 'desc' },
+          skip: (page - 1) * pageSize,
+          take: pageSize,
+        }),
+        prisma.guide.count({ where }),
+      ]);
+
+      return { data, pagination: paginationMeta(page, pageSize, total) };
+    },
+  });
+
+  app.get('/:id', {
+    schema: {
+      tags: ['Admin - Guides'],
+      summary: 'Get a guide regardless of publication status (admin)',
+      security: [{ bearerAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', format: 'uuid' } },
+        required: ['id'],
+      },
+      response: {
+        200: guideJsonSchema,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+        404: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const id = uuidSchema.parse((request.params as { id: string }).id);
+
+      const guide = await prisma.guide.findUnique({
+        where: { id },
+        select: guideSelect,
+      });
+
+      if (!guide) {
+        return sendError(reply, 404, 'Not Found', 'Guide not found');
+      }
+      return guide;
+    },
+  });
 
   app.post('/', {
     schema: {

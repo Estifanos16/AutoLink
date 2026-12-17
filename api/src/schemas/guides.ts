@@ -49,6 +49,17 @@ export const guideUpdateSchema = z
     { message: 'At least one field must be provided' },
   );
 
+export const adminGuideListQuerySchema = z.object({
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  search: z.string().trim().min(1).max(100).optional(),
+  category: z.string().trim().min(1).max(50).optional(),
+  isPublished: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
+
 export const guideStatusSchema = z.object({
   isPublished: z.boolean(),
 });
@@ -59,6 +70,17 @@ export const guideListDocSchema = z.object({
   pageSize: z.string().optional().describe('Items per page, default 20, max 100'),
   search: z.string().optional().describe('Search guide title and content'),
   category: z.string().optional().describe('Filter by category'),
+});
+
+export const adminGuideListDocSchema = z.object({
+  page: z.string().optional().describe('Page number, default 1'),
+  pageSize: z.string().optional().describe('Items per page, default 20, max 100'),
+  search: z.string().optional().describe('Search guide title and content'),
+  category: z.string().optional().describe('Filter by category'),
+  isPublished: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe('Filter by publication status'),
 });
 
 export const guideWriteDocSchema = z.object({
@@ -114,5 +136,8 @@ export const paginatedGuidesResponse = {
   },
   required: ['data', 'pagination'],
 };
+
+// Admin list returns the same guide shape (published and unpublished).
+export const paginatedAdminGuidesResponse = paginatedGuidesResponse;
 
 export { errorJsonSchema };

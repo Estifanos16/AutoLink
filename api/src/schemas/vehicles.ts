@@ -12,6 +12,19 @@ export const modelListQuerySchema = paginationQuerySchema.extend({
   brandId: uuidSchema.optional(),
 });
 
+export const adminBrandListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).max(100).optional(),
+});
+
+export const adminModelListQuerySchema = paginationQuerySchema.extend({
+  search: z.string().trim().min(1).max(100).optional(),
+  brandId: uuidSchema.optional(),
+  isActive: z
+    .enum(['true', 'false'])
+    .transform((v) => v === 'true')
+    .optional(),
+});
+
 export const brandCreateSchema = z.object({
   name: z.string().trim().min(1).max(100),
 });
@@ -59,6 +72,19 @@ export const paginationDocSchema = z.object({
 export const modelListDocSchema = paginationDocSchema.extend({
   search: z.string().optional().describe('Case-insensitive model name search'),
   brandId: z.string().uuid().optional().describe('Filter by brand ID'),
+});
+
+export const adminBrandListDocSchema = paginationDocSchema.extend({
+  search: z.string().optional().describe('Case-insensitive brand name search'),
+});
+
+export const adminModelListDocSchema = paginationDocSchema.extend({
+  search: z.string().optional().describe('Case-insensitive model name search'),
+  brandId: z.string().uuid().optional().describe('Filter by brand ID'),
+  isActive: z
+    .enum(['true', 'false'])
+    .optional()
+    .describe('Filter by active status'),
 });
 
 export const brandCreateDocSchema = z.object({
