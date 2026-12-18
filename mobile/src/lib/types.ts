@@ -1,11 +1,18 @@
 export type UserRole = 'DRIVER' | 'ADMIN';
 
+export interface VehicleSummary {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
+}
+
 export interface User {
   id: string;
   name: string;
   email: string | null;
   phone: string | null;
   role: UserRole;
+  vehicle: VehicleSummary | null;
   createdAt: string;
 }
 
