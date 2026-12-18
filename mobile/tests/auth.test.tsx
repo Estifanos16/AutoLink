@@ -26,6 +26,7 @@ jest.mock('../src/features/auth/api', () => ({
   fetchMe: jest.fn(),
   loginDriver: jest.fn(),
   registerDriver: jest.fn(),
+  changePassword: jest.fn(),
 }));
 
 const mockGetSession = getSession as jest.Mock;
@@ -43,6 +44,7 @@ const user: User = {
   email: 'driver@example.com',
   phone: null,
   role: 'DRIVER',
+  vehicle: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -70,6 +72,7 @@ function Probe() {
             name: 'New Driver',
             email: 'new@example.com',
             password: 'password123',
+            vehicleModelId: 'model-1',
           })
         }
       />
@@ -222,6 +225,7 @@ describe('AuthProvider', () => {
       name: 'New Driver',
       email: 'new@example.com',
       password: 'password123',
+      vehicleModelId: 'model-1',
     });
     expect(mockSaveSession).toHaveBeenCalledWith({ token: 'jwt', user });
     await expectStatus('authenticated');

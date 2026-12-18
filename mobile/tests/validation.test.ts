@@ -1,5 +1,6 @@
 import {
   validateAssistanceDescription,
+  validateChangePassword,
   validateLogin,
   validateProfile,
   validateRegister,
@@ -26,6 +27,8 @@ describe('validateRegister', () => {
     email: 'driver@example.com',
     phone: '',
     password: 'password123',
+    confirmPassword: 'password123',
+    vehicleModelId: 'model-1',
   };
 
   it('accepts a valid email registration', () => {
@@ -58,6 +61,54 @@ describe('validateRegister', () => {
   it('enforces password minimum length', () => {
     expect(validateRegister({ ...base, password: 'short' }).password).toBeDefined();
     expect(validateRegister({ ...base, password: '' }).password).toBeDefined();
+  });
+
+  it('requires password confirmation to match', () => {
+    expect(
+      validateRegister({ ...base, confirmPassword: 'different' })
+        .confirmPassword,
+    ).toBeDefined();
+    expect(
+      validateRegister({ ...base, confirmPassword: '' }).confirmPassword,
+    ).toBeDefined();
+  });
+
+  it('requires a vehicle selection', () => {
+    expect(
+      validateRegister({ ...base, vehicleModelId: '' }).vehicle,
+    ).toBeDefined();
+  });
+});
+
+describe('validateChangePassword', () => {
+  const base = {
+    currentPassword: 'old-password',
+    newPassword: 'new-password-1',
+    confirmPassword: 'new-password-1',
+  };
+
+  it('accepts valid values', () => {
+    expect(validateChangePassword(base)).toEqual({});
+  });
+
+  it('requires the current password', () => {
+    expect(
+      validateChangePassword({ ...base, currentPassword: '' })
+        .currentPassword,
+    ).toBeDefined();
+  });
+
+  it('enforces new password length', () => {
+    expect(
+      validateChangePassword({ ...base, newPassword: 'short' }).newPassword,
+    ).toBeDefined();
+  });
+
+  it('requires confirmation to match the new password', () => {
+    expect(
+      validateChangePassword({ ...base, confirmPassword: 'mismatch' })
+        .confirmPassword,
+    ).toBeDefined();
   });
 });
 

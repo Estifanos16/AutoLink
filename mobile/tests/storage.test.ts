@@ -18,6 +18,7 @@ const user: User = {
   email: null,
   phone: '+251911234567',
   role: 'DRIVER',
+  vehicle: null,
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
