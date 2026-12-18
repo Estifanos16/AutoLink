@@ -1,4 +1,5 @@
 import { Stack } from 'expo-router';
+import { COLORS } from '../../../src/components/ui';
 
 export default function GuidesLayout() {
   return (
@@ -6,8 +7,9 @@ export default function GuidesLayout() {
       screenOptions={{
         headerShown: true,
         headerStyle: { backgroundColor: '#fff' },
-        headerTitleStyle: { fontWeight: '700', color: '#111827' },
+        headerTitleStyle: { fontWeight: '800', color: COLORS.text },
         headerShadowVisible: false,
+        headerTintColor: COLORS.primary,
       }}
     />
   );

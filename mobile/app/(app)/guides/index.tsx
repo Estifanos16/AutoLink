@@ -8,6 +8,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
@@ -16,6 +17,8 @@ import {
   Screen,
   SearchInput,
 } from '../../../src/components/Screen';
+import { FavoriteButton } from '../../../src/components/FavoriteButton';
+import { Chip, COLORS } from '../../../src/components/ui';
 import {
   listGuideCategories,
   listGuides,
@@ -102,7 +105,22 @@ export default function GuidesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Guides' }} />
+      <Stack.Screen
+        options={{
+          title: 'Guides',
+          headerRight: () => (
+            <Pressable
+              onPress={() => router.push('/guides/favorites')}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Favorites"
+              style={{ marginRight: 16 }}
+            >
+              <Ionicons name="heart-outline" size={24} color={COLORS.accent} />
+            </Pressable>
+          ),
+        }}
+      />
       <Screen scroll={false}>
         <View style={styles.controls}>
           <SearchInput
@@ -146,13 +164,14 @@ export default function GuidesScreen() {
           <EmptyView
             title="No guides found"
             subtitle="Try a different search or category."
+            icon="book-outline"
           />
         ) : null}
         {guidesState.state.status === 'success' && guides.length > 0 ? (
           <FlatList
             data={guides}
             keyExtractor={(g) => g.id}
-            contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 32 }}
+            contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
             ListFooterComponent={
@@ -164,7 +183,21 @@ export default function GuidesScreen() {
               <ListItem
                 title={item.title}
                 subtitle={item.summary ?? item.category}
-                right={<CategoryTag label={item.category} />}
+                icon={
+                  <Ionicons
+                    name="document-text-outline"
+                    size={20}
+                    color={COLORS.primary}
+                  />
+                }
+                right={
+                  <View style={styles.rightCol}>
+                    <View style={styles.tag}>
+                      <Text style={styles.tagText}>{item.category}</Text>
+                    </View>
+                    <FavoriteButton guide={item} />
+                  </View>
+                }
                 onPress={() => router.push(`/guides/${item.id}`)}
               />
             )}
@@ -175,49 +208,11 @@ export default function GuidesScreen() {
   );
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
-function CategoryTag({ label }: { label: string }) {
-  return (
-    <View style={styles.tag}>
-      <Text style={styles.tagText}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   controls: { padding: 16, paddingBottom: 8, gap: 10 },
   chips: { gap: 8, paddingRight: 16 },
-  chip: {
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: '#fff',
-  },
-  chipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  chipTextActive: { color: '#fff' },
+  list: { padding: 16, gap: 10, paddingBottom: 32 },
+  rightCol: { alignItems: 'flex-end', gap: 8 },
   tag: {
     borderRadius: 999,
     backgroundColor: '#eef2ff',
