@@ -2,12 +2,12 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   FlatList,
-  Pressable,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
@@ -16,7 +16,9 @@ import {
   Screen,
   SearchInput,
 } from '../../../src/components/Screen';
+import { Chip, COLORS } from '../../../src/components/ui';
 import { listBrands, listModels } from '../../../src/features/vehicles/api';
+import { useAuth } from '../../../src/lib/auth';
 import { useFetch } from '../../../src/lib/useFetch';
 import type {
   Paginated,
@@ -34,6 +36,8 @@ interface ExtraState {
 }
 
 export default function ModelsScreen() {
+  const { user } = useAuth();
+  const preferred = user?.vehicle ?? null;
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [brandId, setBrandId] = useState<string | undefined>(undefined);
@@ -90,10 +94,7 @@ export default function ModelsScreen() {
       const next = await listModels({ ...query, page: currentPage + 1 });
       setExtra({
         key: queryKey,
-        items: [
-          ...(extra.key === queryKey ? extra.items : []),
-          ...next.data,
-        ],
+        items: [...(extra.key === queryKey ? extra.items : []), ...next.data],
         page: next.pagination.page,
         totalPages: next.pagination.totalPages,
       });
@@ -150,13 +151,14 @@ export default function ModelsScreen() {
           <EmptyView
             title="No models found"
             subtitle="Try a different search or brand."
+            icon="car-outline"
           />
         ) : null}
         {modelsState.state.status === 'success' && models.length > 0 ? (
           <FlatList
             data={models}
             keyExtractor={(m) => m.id}
-            contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 32 }}
+            contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
             ListFooterComponent={
@@ -164,13 +166,35 @@ export default function ModelsScreen() {
                 <LoadingView label="Loading more…" />
               ) : undefined
             }
-            renderItem={({ item }) => (
-              <ListItem
-                title={item.name}
-                subtitle={item.brand.name}
-                onPress={() => router.push(`/vehicles/model/${item.id}`)}
-              />
-            )}
+            renderItem={({ item }) => {
+              const isPreferred = preferred?.id === item.id;
+              return (
+                <ListItem
+                  title={item.name}
+                  subtitle={`${item.brand.name} · ${item.description ?? 'View details'}`}
+                  icon={
+                    <Ionicons
+                      name="car"
+                      size={20}
+                      color={COLORS.primary}
+                    />
+                  }
+                  right={
+                    isPreferred ? (
+                      <View style={styles.prefBadge}>
+                        <Ionicons
+                          name="star"
+                          size={10}
+                          color={COLORS.accent}
+                        />
+                        <Text style={styles.prefBadgeText}>Yours</Text>
+                      </View>
+                    ) : undefined
+                  }
+                  onPress={() => router.push(`/vehicles/model/${item.id}`)}
+                />
+              );
+            }}
           />
         ) : null}
       </Screen>
@@ -178,39 +202,23 @@ export default function ModelsScreen() {
   );
 }
 
-function Chip({
-  label,
-  active,
-  onPress,
-}: {
-  label: string;
-  active: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
-    >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   controls: { padding: 16, paddingBottom: 8, gap: 10 },
   chips: { gap: 8, paddingRight: 16 },
-  chip: {
+  list: { padding: 16, gap: 10, paddingBottom: 32 },
+  prefBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: '#fff',
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
   },
-  chipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  chipTextActive: { color: '#fff' },
+  prefBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.accent,
+    letterSpacing: 0.3,
+  },
 });

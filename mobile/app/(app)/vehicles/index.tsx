@@ -1,6 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { FlatList } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
@@ -8,7 +9,9 @@ import {
   LoadingView,
   Screen,
 } from '../../../src/components/Screen';
+import { COLORS } from '../../../src/components/ui';
 import { listBrands } from '../../../src/features/vehicles/api';
+import { useAuth } from '../../../src/lib/auth';
 import { useFetch } from '../../../src/lib/useFetch';
 import type { Paginated, VehicleBrand } from '../../../src/lib/types';
 
@@ -23,6 +26,8 @@ interface ExtraState {
 }
 
 export default function BrandsScreen() {
+  const { user } = useAuth();
+  const vehicle = user?.vehicle ?? null;
   const { state, reload } = useFetch<Paginated<VehicleBrand>>(
     () => listBrands(1, PAGE_SIZE),
     [],
@@ -69,7 +74,7 @@ export default function BrandsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Vehicle brands' }} />
+      <Stack.Screen options={{ title: 'Vehicle catalog' }} />
       <Screen scroll={false}>
         {state.status === 'loading' ? (
           <LoadingView label="Loading brands…" />
@@ -78,13 +83,17 @@ export default function BrandsScreen() {
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
         {state.status === 'success' && brands.length === 0 ? (
-          <EmptyView title="No brands yet" subtitle="The catalog is empty." />
+          <EmptyView
+            title="No brands yet"
+            subtitle="The catalog is empty."
+            icon="car-outline"
+          />
         ) : null}
         {state.status === 'success' && brands.length > 0 ? (
           <FlatList
             data={brands}
             keyExtractor={(b) => b.id}
-            contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 32 }}
+            contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
             ListFooterComponent={
@@ -93,22 +102,84 @@ export default function BrandsScreen() {
               ) : undefined
             }
             ListHeaderComponent={
-              <ListItem
-                title="Browse all models"
-                subtitle="Search and filter the full catalog"
-                onPress={() => router.push('/vehicles/models')}
-              />
+              <View style={styles.header}>
+                {vehicle ? (
+                  <ListItem
+                    title={`${vehicle.brand.name} ${vehicle.name}`}
+                    subtitle="Your selected vehicle"
+                    icon={
+                      <Ionicons
+                        name="star"
+                        size={20}
+                        color={COLORS.accent}
+                      />
+                    }
+                    onPress={() =>
+                      router.push(`/vehicles/model/${vehicle.id}`)
+                    }
+                  />
+                ) : null}
+                <ListItem
+                  title="Browse all models"
+                  subtitle="Search and filter the full catalog"
+                  icon={
+                    <Ionicons
+                      name="search"
+                      size={20}
+                      color={COLORS.primary}
+                    />
+                  }
+                  onPress={() => router.push('/vehicles/models')}
+                />
+              </View>
             }
-            renderItem={({ item }) => (
-              <ListItem
-                title={item.name}
-                subtitle="View models"
-                onPress={() => router.push(`/vehicles/brand/${item.id}`)}
-              />
-            )}
+            renderItem={({ item }) => {
+              const isPreferredBrand =
+                vehicle?.brand.id === item.id;
+              return (
+                <ListItem
+                  title={item.name}
+                  subtitle={
+                    isPreferredBrand ? 'Includes your vehicle' : 'View models'
+                  }
+                  icon={
+                    <Ionicons
+                      name="car-sport"
+                      size={20}
+                      color={COLORS.primary}
+                    />
+                  }
+                  right={
+                    isPreferredBrand ? (
+                      <View style={styles.prefBadge}>
+                        <Text style={styles.prefBadgeText}>Yours</Text>
+                      </View>
+                    ) : undefined
+                  }
+                  onPress={() => router.push(`/vehicles/brand/${item.id}`)}
+                />
+              );
+            }}
           />
         ) : null}
       </Screen>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  list: { padding: 16, gap: 10, paddingBottom: 32 },
+  header: { gap: 10, marginBottom: 2 },
+  prefBadge: {
+    borderRadius: 999,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  prefBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.accent,
+    letterSpacing: 0.3,
+  },
+});

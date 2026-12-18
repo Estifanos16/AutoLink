@@ -1,5 +1,6 @@
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
@@ -7,12 +8,16 @@ import {
   LoadingView,
   Screen,
 } from '../../../../src/components/Screen';
+import { COLORS } from '../../../../src/components/ui';
 import { getBrand } from '../../../../src/features/vehicles/api';
+import { useAuth } from '../../../../src/lib/auth';
 import { useFetch } from '../../../../src/lib/useFetch';
 import type { BrandDetail } from '../../../../src/lib/types';
 
 export default function BrandDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const preferred = user?.vehicle ?? null;
   const { state, reload } = useFetch<BrandDetail>(() => getBrand(id), [id]);
 
   return (
@@ -27,24 +32,57 @@ export default function BrandDetailScreen() {
         ) : null}
         {state.status === 'success' ? (
           <>
-            <Text style={styles.count}>
-              {state.data.models.length} model
-              {state.data.models.length === 1 ? '' : 's'}
-            </Text>
+            <View style={styles.hero}>
+              <View style={styles.heroIcon}>
+                <Ionicons
+                  name="car-sport"
+                  size={34}
+                  color={COLORS.primary}
+                />
+              </View>
+              <Text style={styles.heroName}>{state.data.name}</Text>
+              <Text style={styles.heroCount}>
+                {state.data.models.length} model
+                {state.data.models.length === 1 ? '' : 's'}
+              </Text>
+            </View>
             {state.data.models.length === 0 ? (
               <EmptyView
                 title="No models"
                 subtitle="This brand has no active models yet."
+                icon="car-outline"
               />
             ) : (
-              state.data.models.map((model) => (
-                <ListItem
-                  key={model.id}
-                  title={model.name}
-                  subtitle={model.description ?? undefined}
-                  onPress={() => router.push(`/vehicles/model/${model.id}`)}
-                />
-              ))
+              state.data.models.map((model) => {
+                const isPreferred = preferred?.id === model.id;
+                return (
+                  <ListItem
+                    key={model.id}
+                    title={model.name}
+                    subtitle={
+                      isPreferred
+                        ? 'Your selected vehicle'
+                        : (model.description ?? undefined)
+                    }
+                    icon={
+                      <Ionicons name="car" size={20} color={COLORS.primary} />
+                    }
+                    right={
+                      isPreferred ? (
+                        <View style={styles.prefBadge}>
+                          <Ionicons
+                            name="star"
+                            size={10}
+                            color={COLORS.accent}
+                          />
+                          <Text style={styles.prefBadgeText}>Yours</Text>
+                        </View>
+                      ) : undefined
+                    }
+                    onPress={() => router.push(`/vehicles/model/${model.id}`)}
+                  />
+                );
+              })
             )}
           </>
         ) : null}
@@ -54,5 +92,35 @@ export default function BrandDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  count: { fontSize: 13, color: '#6b7280', marginBottom: 4 },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 6,
+  },
+  heroIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: 22,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  heroName: { fontSize: 24, fontWeight: '800', color: COLORS.text },
+  heroCount: { fontSize: 13, color: COLORS.muted },
+  prefBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderRadius: 999,
+    backgroundColor: COLORS.accentSoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  prefBadgeText: {
+    fontSize: 11,
+    fontWeight: '800',
+    color: COLORS.accent,
+    letterSpacing: 0.3,
+  },
 });
