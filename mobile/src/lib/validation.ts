@@ -47,6 +47,45 @@ export function validateRegister(values: RegisterFormValues): FieldErrors {
   return errors;
 }
 
+export interface ProfileFormValues {
+  name: string;
+  email: string;
+  phone: string;
+}
+
+export function validateProfile(values: ProfileFormValues): FieldErrors {
+  const errors: FieldErrors = {};
+  const name = values.name.trim();
+  const email = values.email.trim();
+  const phone = cleanPhone(values.phone.trim());
+
+  if (!name) {
+    errors.name = 'Name is required';
+  } else if (name.length > 120) {
+    errors.name = 'Name must be 120 characters or fewer';
+  }
+  if (email && !EMAIL_RE.test(email)) {
+    errors.email = 'Enter a valid email address';
+  }
+  if (phone && !PHONE_RE.test(phone)) {
+    errors.phone = 'Phone must be 7-15 digits, optionally starting with +';
+  }
+  return errors;
+}
+
+export function validateAssistanceDescription(
+  description: string,
+): FieldErrors {
+  const errors: FieldErrors = {};
+  const trimmed = description.trim();
+  if (trimmed.length < 10) {
+    errors.description = 'Describe the issue in at least 10 characters';
+  } else if (trimmed.length > 2000) {
+    errors.description = 'Description must be 2000 characters or fewer';
+  }
+  return errors;
+}
+
 export function validateLogin(values: {
   identifier: string;
   password: string;
