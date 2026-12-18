@@ -8,7 +8,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { Button, COLORS } from '../../../src/components/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, Chip, COLORS } from '../../../src/components/ui';
 import {
   EmptyView,
   ErrorView,
@@ -111,8 +112,12 @@ export default function AssistanceScreen() {
             <Pressable
               onPress={() => router.push('/assistance/new')}
               hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="New assistance request"
+              style={styles.newBtn}
             >
-              <Text style={styles.newLink}>New</Text>
+              <Ionicons name="add" size={22} color="#fff" />
+              <Text style={styles.newBtnText}>New</Text>
             </Pressable>
           ),
         }}
@@ -125,20 +130,12 @@ export default function AssistanceScreen() {
             contentContainerStyle={styles.chips}
           >
             {STATUS_FILTERS.map((f) => (
-              <Pressable
+              <Chip
                 key={f.label}
+                label={f.label}
+                active={status === f.value}
                 onPress={() => setStatus(f.value)}
-                style={[styles.chip, status === f.value && styles.chipActive]}
-              >
-                <Text
-                  style={[
-                    styles.chipText,
-                    status === f.value && styles.chipTextActive,
-                  ]}
-                >
-                  {f.label}
-                </Text>
-              </Pressable>
+              />
             ))}
           </ScrollView>
           <Button
@@ -157,13 +154,14 @@ export default function AssistanceScreen() {
           <EmptyView
             title="No requests yet"
             subtitle="Tap “Request assistance” when you need help."
+            icon="construct-outline"
           />
         ) : null}
         {state.status === 'success' && requests.length > 0 ? (
           <FlatList
             data={requests}
             keyExtractor={(r) => r.id}
-            contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 32 }}
+            contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
             ListFooterComponent={
@@ -175,6 +173,13 @@ export default function AssistanceScreen() {
               <ListItem
                 title={item.description.slice(0, 80)}
                 subtitle={`Submitted ${formatDate(item.createdAt)}`}
+                icon={
+                  <Ionicons
+                    name="construct"
+                    size={20}
+                    color={COLORS.accent}
+                  />
+                }
                 right={<StatusBadge status={item.status} />}
                 onPress={() => router.push(`/assistance/${item.id}`)}
               />
@@ -189,16 +194,16 @@ export default function AssistanceScreen() {
 const styles = StyleSheet.create({
   controls: { padding: 16, paddingBottom: 8, gap: 12 },
   chips: { gap: 8, paddingRight: 16 },
-  chip: {
+  list: { padding: 16, gap: 10, paddingBottom: 32 },
+  newBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: COLORS.primary,
     borderRadius: 999,
-    borderWidth: 1,
-    borderColor: '#d1d5db',
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    backgroundColor: '#fff',
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    marginRight: 16,
   },
-  chipActive: { backgroundColor: '#2563eb', borderColor: '#2563eb' },
-  chipText: { fontSize: 13, fontWeight: '600', color: '#374151' },
-  chipTextActive: { color: '#fff' },
-  newLink: { color: COLORS.primary, fontSize: 16, fontWeight: '700' },
+  newBtnText: { color: '#fff', fontSize: 13, fontWeight: '800' },
 });

@@ -1,8 +1,9 @@
 import { router, Stack } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { Button, FormError, Input } from '../../../src/components/ui';
-import { Screen } from '../../../src/components/Screen';
+import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, COLORS, FormError, Input } from '../../../src/components/ui';
+import { RADIUS, Screen } from '../../../src/components/Screen';
 import { createAssistanceRequest } from '../../../src/features/assistance/api';
 import { useAuth } from '../../../src/lib/auth';
 import { validateAssistanceDescription } from '../../../src/lib/validation';
@@ -38,6 +39,16 @@ export default function NewAssistanceScreen() {
     <>
       <Stack.Screen options={{ title: 'Request assistance' }} />
       <Screen>
+        <View style={styles.introCard}>
+          <View style={styles.introIcon}>
+            <Ionicons name="construct" size={26} color={COLORS.accent} />
+          </View>
+          <Text style={styles.introTitle}>Describe the problem</Text>
+          <Text style={styles.introText}>
+            Tell us what&apos;s happening with your vehicle. Our team will
+            review your request and update its status.
+          </Text>
+        </View>
         <FormError message={error} />
         <Input
           label="Describe the issue"
@@ -51,8 +62,7 @@ export default function NewAssistanceScreen() {
           error={fieldError}
         />
         <Text style={styles.hint}>
-          Minimum 10 characters. Our team will review your request and update
-          its status.
+          Minimum 10 characters, up to 2000.
         </Text>
         <Button title="Submit request" onPress={handleSubmit} loading={loading} />
       </Screen>
@@ -61,6 +71,31 @@ export default function NewAssistanceScreen() {
 }
 
 const styles = StyleSheet.create({
+  introCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 4,
+  },
+  introIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: 16,
+    backgroundColor: COLORS.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  introTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text },
+  introText: {
+    fontSize: 13,
+    color: COLORS.muted,
+    textAlign: 'center',
+    lineHeight: 19,
+  },
   multiline: { minHeight: 140, paddingTop: 12 },
-  hint: { fontSize: 13, color: '#6b7280', marginTop: -6, marginBottom: 16 },
+  hint: { fontSize: 13, color: COLORS.muted, marginTop: -6, marginBottom: 16 },
 });

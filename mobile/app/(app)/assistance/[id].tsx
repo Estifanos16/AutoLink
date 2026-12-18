@@ -1,10 +1,12 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import {
-  Card,
+  COLORS,
   ErrorView,
   formatDate,
   LoadingView,
+  RADIUS,
   Screen,
   StatusBadge,
 } from '../../../src/components/Screen';
@@ -33,24 +35,29 @@ export default function AssistanceDetailScreen() {
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
         {state.status === 'success' ? (
-          <Card>
-            <View style={styles.badgeRow}>
+          <>
+            <View style={styles.hero}>
+              <View style={styles.heroIcon}>
+                <Ionicons name="construct" size={32} color={COLORS.accent} />
+              </View>
               <StatusBadge status={state.data.status} />
             </View>
-            <Text style={styles.description}>{state.data.description}</Text>
-            <View style={styles.meta}>
-              <Text style={styles.metaLabel}>Submitted</Text>
-              <Text style={styles.metaValue}>
-                {formatDate(state.data.createdAt)}
-              </Text>
+            <View style={styles.card}>
+              <Text style={styles.description}>{state.data.description}</Text>
+              <View style={styles.meta}>
+                <Text style={styles.metaLabel}>Submitted</Text>
+                <Text style={styles.metaValue}>
+                  {formatDate(state.data.createdAt)}
+                </Text>
+              </View>
+              <View style={styles.meta}>
+                <Text style={styles.metaLabel}>Last updated</Text>
+                <Text style={styles.metaValue}>
+                  {formatDate(state.data.updatedAt)}
+                </Text>
+              </View>
             </View>
-            <View style={styles.meta}>
-              <Text style={styles.metaLabel}>Last updated</Text>
-              <Text style={styles.metaValue}>
-                {formatDate(state.data.updatedAt)}
-              </Text>
-            </View>
-          </Card>
+          </>
         ) : null}
       </Screen>
     </>
@@ -58,16 +65,40 @@ export default function AssistanceDetailScreen() {
 }
 
 const styles = StyleSheet.create({
-  badgeRow: { marginBottom: 12 },
-  description: { fontSize: 15, color: '#374151', lineHeight: 22 },
+  hero: {
+    alignItems: 'center',
+    paddingVertical: 20,
+    gap: 12,
+  },
+  heroIcon: {
+    width: 72,
+    height: 72,
+    borderRadius: RADIUS.lg,
+    backgroundColor: COLORS.accentSoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 18,
+  },
+  description: {
+    fontSize: 15,
+    color: '#334155',
+    lineHeight: 24,
+    marginBottom: 8,
+  },
   meta: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginTop: 14,
+    marginTop: 12,
     paddingTop: 12,
     borderTopWidth: 1,
-    borderTopColor: '#f3f4f6',
+    borderTopColor: '#f1f5f9',
   },
-  metaLabel: { fontSize: 13, color: '#9ca3af' },
-  metaValue: { fontSize: 13, fontWeight: '600', color: '#374151' },
+  metaLabel: { fontSize: 13, color: COLORS.muted },
+  metaValue: { fontSize: 13, fontWeight: '700', color: '#334155' },
 });
