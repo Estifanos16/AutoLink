@@ -1,51 +1,70 @@
 import { router } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
-import { Button, COLORS } from '../../src/components/ui';
+import { Card, COLORS, Screen } from '../../src/components/Screen';
 import { useAuth } from '../../src/lib/auth';
 
-export default function HomeScreen() {
-  const { user, logout } = useAuth();
+const ACTIONS = [
+  {
+    title: 'Vehicle catalog',
+    subtitle: 'Browse brands and models',
+    href: '/vehicles',
+  },
+  {
+    title: 'Maintenance & troubleshooting guides',
+    subtitle: 'Practical car care articles',
+    href: '/guides',
+  },
+  {
+    title: 'Request assistance',
+    subtitle: 'Get help with your vehicle',
+    href: '/assistance/new',
+  },
+  {
+    title: 'My assistance requests',
+    subtitle: 'Track your request statuses',
+    href: '/assistance',
+  },
+] as const;
 
-  async function handleLogout() {
-    await logout();
-    router.replace('/(auth)/login');
-  }
+export default function HomeScreen() {
+  const { user } = useAuth();
+  const firstName = user?.name?.split(' ')[0] ?? 'Driver';
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>AutoLink</Text>
-      <Text style={styles.greeting}>Welcome back, {user?.name ?? 'Driver'}</Text>
-      <Text style={styles.meta}>
-        {user?.email ?? user?.phone ?? ''} · {user?.role ?? ''}
+    <Screen>
+      <Text style={styles.brand}>AutoLink</Text>
+      <Text style={styles.greeting}>Welcome back, {firstName}</Text>
+      <Text style={styles.subtitle}>
+        Your vehicle companion — catalog, guides and roadside assistance.
       </Text>
-      <View style={styles.spacer} />
-      <Button title="Log out" variant="secondary" onPress={handleLogout} />
-    </View>
+
+      {ACTIONS.map((action) => (
+        <Card key={action.href} onPress={() => router.push(action.href)}>
+          <View style={styles.actionRow}>
+            <View style={styles.actionText}>
+              <Text style={styles.actionTitle}>{action.title}</Text>
+              <Text style={styles.actionSubtitle}>{action.subtitle}</Text>
+            </View>
+            <Text style={styles.chevron}>›</Text>
+          </View>
+        </Card>
+      ))}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-    padding: 24,
-    justifyContent: 'center',
-  },
-  title: {
-    fontSize: 32,
+  brand: {
+    fontSize: 30,
     fontWeight: '800',
     color: COLORS.primary,
-    marginBottom: 8,
+    marginTop: 8,
   },
-  greeting: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: '#111827',
-  },
-  meta: {
-    fontSize: 14,
-    color: '#6b7280',
-    marginTop: 4,
-  },
-  spacer: { flex: 1 },
+  greeting: { fontSize: 20, fontWeight: '700', color: '#111827' },
+  subtitle: { fontSize: 14, color: '#6b7280', marginBottom: 8 },
+  actionRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  actionText: { flex: 1 },
+  actionTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
+  actionSubtitle: { fontSize: 13, color: '#6b7280', marginTop: 2 },
+  chevron: { fontSize: 22, color: '#9ca3af' },
 });
