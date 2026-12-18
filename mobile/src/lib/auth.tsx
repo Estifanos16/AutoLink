@@ -11,6 +11,7 @@ import { apiRequest, ApiError } from './api';
 import { clearSession, getSession, saveSession } from './storage';
 import type { User } from './types';
 import {
+  changePassword as changePasswordRequest,
   fetchMe,
   loginDriver,
   registerDriver,
@@ -31,7 +32,12 @@ interface AuthContextValue {
     name?: string;
     email?: string;
     phone?: string;
+    vehicleModelId?: string | null;
   }) => Promise<User>;
+  changePassword: (
+    currentPassword: string,
+    newPassword: string,
+  ) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -112,7 +118,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateProfile = useCallback(
-    async (input: { name?: string; email?: string; phone?: string }) => {
+    async (input: {
+      name?: string;
+      email?: string;
+      phone?: string;
+      vehicleModelId?: string | null;
+    }) => {
       if (!token || !user) {
         throw new ApiError(401, 'Not authenticated');
       }
@@ -128,6 +139,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [token, user],
   );
 
+  const changePassword = useCallback(
+    async (currentPassword: string, newPassword: string) => {
+      if (!token) {
+        throw new ApiError(401, 'Not authenticated');
+      }
+      await changePasswordRequest(token, currentPassword, newPassword);
+    },
+    [token],
+  );
+
   const value = useMemo<AuthContextValue>(
     () => ({
       status,
@@ -138,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       retrySession,
       updateProfile,
+      changePassword,
     }),
     [
       status,
@@ -148,6 +170,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       logout,
       retrySession,
       updateProfile,
+      changePassword,
     ],
   );
 
