@@ -8,24 +8,31 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-const COLORS = {
-  primary: '#2563eb',
-  primaryPressed: '#1d4ed8',
-  border: '#d1d5db',
-  text: '#111827',
-  muted: '#6b7280',
+export const COLORS = {
+  primary: '#1d4ed8',
+  primaryPressed: '#1e40af',
+  primarySoft: '#dbeafe',
+  accent: '#ea580c',
+  accentSoft: '#ffedd5',
+  border: '#e2e8f0',
+  text: '#0f172a',
+  muted: '#64748b',
   danger: '#dc2626',
-  background: '#ffffff',
+  dangerSoft: '#fef2f2',
+  success: '#16a34a',
+  successSoft: '#dcfce7',
+  background: '#f1f5f9',
+  surface: '#ffffff',
 };
 
-export { COLORS };
+export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 
 interface ButtonProps {
   title: string;
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary';
+  variant?: 'primary' | 'secondary' | 'accent' | 'ghost';
 }
 
 export function Button({
@@ -44,17 +51,22 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         variant === 'secondary' && styles.buttonSecondary,
+        variant === 'accent' && styles.buttonAccent,
+        variant === 'ghost' && styles.buttonGhost,
         pressed && !inactive && styles.buttonPressed,
         inactive && styles.buttonDisabled,
       ]}
     >
       {loading ? (
-        <ActivityIndicator color="#fff" />
+        <ActivityIndicator
+          color={variant === 'primary' || variant === 'accent' ? '#fff' : COLORS.primary}
+        />
       ) : (
         <Text
           style={[
             styles.buttonText,
             variant === 'secondary' && styles.buttonTextSecondary,
+            variant === 'ghost' && styles.buttonTextGhost,
           ]}
         >
           {title}
@@ -75,7 +87,11 @@ export function Input({ label, error, style, ...props }: InputProps) {
       <Text style={styles.label}>{label}</Text>
       <TextInput
         placeholderTextColor={COLORS.muted}
-        style={[styles.input, error ? styles.inputError : null, style]}
+        style={[
+          styles.input,
+          error ? styles.inputError : null,
+          style,
+        ]}
         {...props}
       />
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
@@ -92,52 +108,128 @@ export function FormError({ message }: { message: string | null }) {
   );
 }
 
+export function FormNotice({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <View style={styles.formNotice}>
+      <Text style={styles.formNoticeText}>{message}</Text>
+    </View>
+  );
+}
+
+interface ChipProps {
+  label: string;
+  active: boolean;
+  onPress: () => void;
+}
+
+export function Chip({ label, active, onPress }: ChipProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected: active }}
+      style={[styles.chip, active && styles.chipActive]}
+    >
+      <Text style={[styles.chipText, active && styles.chipTextActive]}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+export function Avatar({ name, size = 40 }: { name: string; size?: number }) {
+  const initials = name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() ?? '')
+    .join('');
+  return (
+    <View
+      style={[
+        styles.avatar,
+        { width: size, height: size, borderRadius: size / 2 },
+      ]}
+    >
+      <Text style={[styles.avatarText, { fontSize: size * 0.38 }]}>
+        {initials || '?'}
+      </Text>
+    </View>
+  );
+}
+
+export function SectionHeader({
+  title,
+  action,
+}: {
+  title: string;
+  action?: React.ReactNode;
+}) {
+  return (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {action}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   button: {
     backgroundColor: COLORS.primary,
-    borderRadius: 10,
+    borderRadius: RADIUS.md,
     paddingVertical: 14,
     alignItems: 'center',
     justifyContent: 'center',
     minHeight: 48,
   },
   buttonSecondary: {
-    backgroundColor: 'transparent',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
+  buttonAccent: {
+    backgroundColor: COLORS.accent,
+  },
+  buttonGhost: {
+    backgroundColor: 'transparent',
+  },
   buttonPressed: {
-    backgroundColor: COLORS.primaryPressed,
+    opacity: 0.85,
   },
   buttonDisabled: {
-    opacity: 0.6,
+    opacity: 0.55,
   },
   buttonText: {
     color: '#fff',
     fontSize: 16,
-    fontWeight: '600',
+    fontWeight: '700',
   },
   buttonTextSecondary: {
-    color: COLORS.text,
+    color: COLORS.primary,
+  },
+  buttonTextGhost: {
+    color: COLORS.primary,
   },
   inputGroup: {
     marginBottom: 14,
   },
   label: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '700',
     color: COLORS.text,
     marginBottom: 6,
+    letterSpacing: 0.2,
   },
   input: {
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 10,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
     color: COLORS.text,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.surface,
   },
   inputError: {
     borderColor: COLORS.danger,
@@ -146,17 +238,66 @@ const styles = StyleSheet.create({
     color: COLORS.danger,
     fontSize: 13,
     marginTop: 4,
+    fontWeight: '500',
   },
   formError: {
-    backgroundColor: '#fef2f2',
+    backgroundColor: COLORS.dangerSoft,
     borderWidth: 1,
     borderColor: '#fecaca',
-    borderRadius: 10,
+    borderRadius: RADIUS.sm,
     padding: 12,
     marginBottom: 14,
   },
   formErrorText: {
     color: COLORS.danger,
     fontSize: 14,
+    fontWeight: '600',
+  },
+  formNotice: {
+    backgroundColor: COLORS.successSoft,
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: RADIUS.sm,
+    padding: 12,
+    marginBottom: 14,
+  },
+  formNoticeText: {
+    color: COLORS.success,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  chip: {
+    borderRadius: RADIUS.pill,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    backgroundColor: COLORS.surface,
+  },
+  chipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  chipText: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  chipTextActive: { color: '#fff' },
+  avatar: {
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarText: {
+    color: '#fff',
+    fontWeight: '800',
+  },
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 4,
+  },
+  sectionTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.text,
   },
 });

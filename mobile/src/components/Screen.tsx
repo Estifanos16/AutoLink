@@ -10,9 +10,10 @@ import {
   type TextInputProps,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS } from './ui';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, RADIUS } from './ui';
 
-export { COLORS };
+export { COLORS, RADIUS };
 
 export function Screen({
   children,
@@ -56,10 +57,17 @@ export function ErrorView({
 }) {
   return (
     <View style={styles.center}>
+      <View style={styles.stateIcon}>
+        <Ionicons name="cloud-offline-outline" size={30} color={COLORS.muted} />
+      </View>
       <Text style={styles.errorTitle}>Something went wrong</Text>
       <Text style={styles.muted}>{message}</Text>
       {onRetry ? (
-        <Pressable style={styles.retry} onPress={onRetry}>
+        <Pressable
+          style={styles.retry}
+          onPress={onRetry}
+          accessibilityRole="button"
+        >
           <Text style={styles.retryText}>Try again</Text>
         </Pressable>
       ) : null}
@@ -70,12 +78,17 @@ export function ErrorView({
 export function EmptyView({
   title,
   subtitle,
+  icon = 'file-tray-outline',
 }: {
   title: string;
   subtitle?: string;
+  icon?: keyof typeof Ionicons.glyphMap;
 }) {
   return (
     <View style={styles.center}>
+      <View style={styles.stateIcon}>
+        <Ionicons name={icon} size={30} color={COLORS.muted} />
+      </View>
       <Text style={styles.emptyTitle}>{title}</Text>
       {subtitle ? <Text style={styles.muted}>{subtitle}</Text> : null}
     </View>
@@ -93,6 +106,7 @@ export function Card({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [
         styles.card,
         pressed && onPress ? styles.cardPressed : null,
@@ -108,21 +122,30 @@ export function ListItem({
   subtitle,
   right,
   onPress,
+  icon,
 }: {
   title: string;
   subtitle?: string;
   right?: ReactNode;
   onPress?: () => void;
+  icon?: ReactNode;
 }) {
   return (
     <Card onPress={onPress}>
       <View style={styles.listRow}>
+        {icon ? <View style={styles.listIcon}>{icon}</View> : null}
         <View style={styles.listText}>
           <Text style={styles.listTitle}>{title}</Text>
-          {subtitle ? <Text style={styles.listSubtitle}>{subtitle}</Text> : null}
+          {subtitle ? (
+            <Text style={styles.listSubtitle} numberOfLines={2}>
+              {subtitle}
+            </Text>
+          ) : null}
         </View>
         {right}
-        {onPress ? <Text style={styles.chevron}>›</Text> : null}
+        {onPress ? (
+          <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+        ) : null}
       </View>
     </Card>
   );
@@ -132,12 +155,12 @@ const STATUS_COLORS: Record<string, { bg: string; fg: string }> = {
   OPEN: { bg: '#dbeafe', fg: '#1d4ed8' },
   IN_PROGRESS: { bg: '#fef3c7', fg: '#b45309' },
   RESOLVED: { bg: '#dcfce7', fg: '#15803d' },
-  CLOSED: { bg: '#f3f4f6', fg: '#4b5563' },
+  CLOSED: { bg: '#f1f5f9', fg: '#475569' },
   CANCELLED: { bg: '#fee2e2', fg: '#b91c1c' },
 };
 
 export function StatusBadge({ status }: { status: string }) {
-  const colors = STATUS_COLORS[status] ?? { bg: '#f3f4f6', fg: '#4b5563' };
+  const colors = STATUS_COLORS[status] ?? { bg: '#f1f5f9', fg: '#475569' };
   const label = status.replace(/_/g, ' ');
   return (
     <View style={[styles.badge, { backgroundColor: colors.bg }]}>
@@ -146,16 +169,39 @@ export function StatusBadge({ status }: { status: string }) {
   );
 }
 
+export function Tag({
+  label,
+  icon,
+}: {
+  label: string;
+  icon?: keyof typeof Ionicons.glyphMap;
+}) {
+  return (
+    <View style={styles.tag}>
+      {icon ? <Ionicons name={icon} size={11} color={COLORS.primary} /> : null}
+      <Text style={styles.tagText}>{label}</Text>
+    </View>
+  );
+}
+
 export function SearchInput(props: TextInputProps) {
   return (
-    <TextInput
-      placeholderTextColor={COLORS.muted}
-      style={styles.search}
-      autoCapitalize="none"
-      autoCorrect={false}
-      returnKeyType="search"
-      {...props}
-    />
+    <View style={styles.searchWrap}>
+      <Ionicons
+        name="search"
+        size={17}
+        color={COLORS.muted}
+        style={styles.searchIcon}
+      />
+      <TextInput
+        placeholderTextColor={COLORS.muted}
+        style={styles.search}
+        autoCapitalize="none"
+        autoCorrect={false}
+        returnKeyType="search"
+        {...props}
+      />
+    </View>
   );
 }
 
@@ -172,7 +218,7 @@ export function formatDate(iso: string): string {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#f9fafb' },
+  screen: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   scrollContent: { padding: 16, paddingBottom: 32, gap: 12 },
   center: {
@@ -182,45 +228,82 @@ const styles = StyleSheet.create({
     padding: 24,
     gap: 8,
   },
+  stateIcon: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: '#e2e8f0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
   muted: { color: COLORS.muted, fontSize: 14, textAlign: 'center' },
-  errorTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
+  errorTitle: { fontSize: 17, fontWeight: '800', color: COLORS.text },
   retry: {
     marginTop: 8,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    borderRadius: 10,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+    borderRadius: RADIUS.md,
     backgroundColor: COLORS.primary,
   },
-  retryText: { color: '#fff', fontWeight: '600' },
-  emptyTitle: { fontSize: 17, fontWeight: '700', color: '#111827' },
+  retryText: { color: '#fff', fontWeight: '700' },
+  emptyTitle: { fontSize: 17, fontWeight: '800', color: COLORS.text },
   card: {
-    backgroundColor: '#fff',
-    borderRadius: 14,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
+    borderColor: COLORS.border,
     padding: 16,
   },
-  cardPressed: { backgroundColor: '#f3f4f6' },
-  listRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardPressed: { backgroundColor: '#f8fafc' },
+  listRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  listIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   listText: { flex: 1 },
-  listTitle: { fontSize: 16, fontWeight: '600', color: '#111827' },
-  listSubtitle: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  chevron: { fontSize: 22, color: '#9ca3af' },
+  listTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
+  listSubtitle: {
+    fontSize: 13,
+    color: COLORS.muted,
+    marginTop: 2,
+    lineHeight: 18,
+  },
   badge: {
-    borderRadius: 999,
+    borderRadius: RADIUS.pill,
     paddingHorizontal: 10,
     paddingVertical: 4,
     alignSelf: 'flex-start',
   },
-  badgeText: { fontSize: 12, fontWeight: '700' },
-  search: {
+  badgeText: { fontSize: 11, fontWeight: '800', letterSpacing: 0.3 },
+  tag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    borderRadius: RADIUS.pill,
+    backgroundColor: COLORS.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  tagText: { fontSize: 11, fontWeight: '700', color: COLORS.primary },
+  searchWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: 12,
-    paddingHorizontal: 14,
+    borderRadius: RADIUS.md,
+  },
+  searchIcon: { marginLeft: 12 },
+  search: {
+    flex: 1,
+    paddingHorizontal: 10,
     paddingVertical: 12,
     fontSize: 16,
-    color: '#111827',
-    backgroundColor: '#fff',
+    color: COLORS.text,
   },
 });
