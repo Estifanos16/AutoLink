@@ -7,6 +7,8 @@ import { hashPassword, verifyPassword } from '../src/lib/password.js';
 import { requireRole } from '../src/plugins/auth.js';
 
 let app: FastifyInstance;
+let testModelId: string;
+let inactiveModelId: string;
 
 const PASSWORD = 'correct-horse-battery';
 
@@ -15,7 +17,11 @@ function payloadOf(token: string): { sub: string; role: 'DRIVER' | 'ADMIN' } {
 }
 
 async function register(body: Record<string, unknown>) {
-  return app.inject({ method: 'POST', url: '/api/v1/auth/register', payload: body });
+  return app.inject({
+    method: 'POST',
+    url: '/api/v1/auth/register',
+    payload: { vehicleModelId: testModelId, ...body },
+  });
 }
 
 async function login(identifier: string, password: string) {
@@ -28,6 +34,36 @@ async function login(identifier: string, password: string) {
 
 beforeAll(async () => {
   app = await buildApp();
+
+  const brand = await prisma.vehicleBrand.upsert({
+    where: { name: 'AuthTestBrand' },
+    update: {},
+    create: { name: 'AuthTestBrand' },
+  });
+  const model = await prisma.vehicleModel.upsert({
+    where: { brandId_name: { brandId: brand.id, name: 'AuthTestModel' } },
+    update: {},
+    create: { name: 'AuthTestModel', brandId: brand.id },
+  });
+  testModelId = model.id;
+
+  const inactiveBrand = await prisma.vehicleBrand.upsert({
+    where: { name: 'AuthInactiveBrand' },
+    update: {},
+    create: { name: 'AuthInactiveBrand', isActive: false },
+  });
+  const inactiveModel = await prisma.vehicleModel.upsert({
+    where: {
+      brandId_name: { brandId: inactiveBrand.id, name: 'InactiveModel' },
+    },
+    update: {},
+    create: {
+      name: 'InactiveModel',
+      brandId: inactiveBrand.id,
+      isActive: false,
+    },
+  });
+  inactiveModelId = inactiveModel.id;
 });
 
 afterAll(async () => {
@@ -51,8 +87,47 @@ describe('POST /api/v1/auth/register', () => {
     const body = res.json();
     expect(body.user.role).toBe('DRIVER');
     expect(body.user.email).toBe('driver@example.com');
+    expect(body.user.vehicle).toEqual({
+      id: testModelId,
+      name: 'AuthTestModel',
+      brand: { id: expect.any(String), name: 'AuthTestBrand' },
+    });
     expect(body.token).toBeTypeOf('string');
     expect(JSON.stringify(body)).not.toContain('passwordHash');
+  });
+
+  it('rejects registration without a vehicle model', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/register',
+      payload: {
+        name: 'No Vehicle',
+        email: 'novehicle@example.com',
+        password: PASSWORD,
+      },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects registration with an unknown vehicle model', async () => {
+    const res = await register({
+      name: 'Bad Vehicle',
+      email: 'badvehicle@example.com',
+      password: PASSWORD,
+      vehicleModelId: '00000000-0000-4000-8000-000000000000',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Selected vehicle is not available');
+  });
+
+  it('rejects registration with an inactive vehicle model', async () => {
+    const res = await register({
+      name: 'Inactive Vehicle',
+      email: 'inactiveveh@example.com',
+      password: PASSWORD,
+      vehicleModelId: inactiveModelId,
+    });
+    expect(res.statusCode).toBe(400);
   });
 
   it('registers a driver with phone only', async () => {
@@ -241,6 +316,39 @@ describe('GET/PATCH /api/v1/auth/me', () => {
     expect(res.statusCode).toBe(409);
   });
 
+  it('updates and clears the preferred vehicle', async () => {
+    const headers = await authHeaders();
+
+    const set = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/auth/me',
+      headers,
+      payload: { vehicleModelId: testModelId },
+    });
+    expect(set.statusCode).toBe(200);
+    expect(set.json().vehicle.id).toBe(testModelId);
+
+    const cleared = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/auth/me',
+      headers,
+      payload: { vehicleModelId: null },
+    });
+    expect(cleared.statusCode).toBe(200);
+    expect(cleared.json().vehicle).toBeNull();
+  });
+
+  it('rejects an unavailable preferred vehicle', async () => {
+    const headers = await authHeaders();
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/auth/me',
+      headers,
+      payload: { vehicleModelId: inactiveModelId },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
   it('ignores attempts to change role or sensitive fields', async () => {
     const headers = await authHeaders();
     const res = await app.inject({
@@ -347,6 +455,67 @@ describe('security hardening', () => {
     await requireRole(Role.ADMIN)(request, reply as never);
     expect(reply.sent).toBe(true);
     expect(reply.statusCode).toBe(403);
+  });
+});
+
+describe('POST /api/v1/auth/change-password', () => {
+  async function authHeaders() {
+    const res = await register({
+      name: 'Pw User',
+      email: 'pwchange@example.com',
+      password: PASSWORD,
+    });
+    return { authorization: `Bearer ${res.json().token}` };
+  }
+
+  function changePassword(headers: Record<string, string>, payload: Record<string, unknown>) {
+    return app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/change-password',
+      headers,
+      payload,
+    });
+  }
+
+  it('changes the password and allows login with the new one', async () => {
+    const headers = await authHeaders();
+    const res = await changePassword(headers, {
+      currentPassword: PASSWORD,
+      newPassword: 'brand-new-password',
+    });
+    expect(res.statusCode).toBe(200);
+
+    expect((await login('pwchange@example.com', PASSWORD)).statusCode).toBe(401);
+    const relogin = await login('pwchange@example.com', 'brand-new-password');
+    expect(relogin.statusCode).toBe(200);
+  });
+
+  it('rejects an incorrect current password', async () => {
+    const headers = await authHeaders();
+    const res = await changePassword(headers, {
+      currentPassword: 'wrong-password',
+      newPassword: 'brand-new-password',
+    });
+    expect(res.statusCode).toBe(400);
+    expect(res.json().message).toBe('Current password is incorrect');
+  });
+
+  it('rejects a too-short new password', async () => {
+    const headers = await authHeaders();
+    const res = await changePassword(headers, {
+      currentPassword: PASSWORD,
+      newPassword: 'short',
+    });
+    expect(res.statusCode).toBe(400);
+  });
+
+  it('rejects unauthenticated requests', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/auth/change-password',
+      payload: { currentPassword: PASSWORD, newPassword: 'brand-new-password' },
+    });
+    expect(res.statusCode).toBe(401);
   });
 });
 

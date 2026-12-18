@@ -21,6 +21,7 @@ const registerObject = z.object({
   password: z.string().min(8).max(128),
   email: emailSchema.optional(),
   phone: phoneSchema.optional(),
+  vehicleModelId: z.uuid('Invalid vehicle model'),
 });
 
 export const registerSchema = registerObject.refine(
@@ -37,6 +38,7 @@ const updateProfileObject = z.object({
   name: z.string().trim().min(1).max(120).optional(),
   email: emailSchema.optional(),
   phone: phoneSchema.optional(),
+  vehicleModelId: z.uuid('Invalid vehicle model').nullable().optional(),
 });
 
 export const updateProfileSchema = updateProfileObject.refine(
@@ -52,6 +54,10 @@ export const registerDocSchema = z.object({
     .describe('Write-only. Minimum 8 characters. Never returned by the API.'),
   email: z.string().optional(),
   phone: z.string().optional(),
+  vehicleModelId: z
+    .string()
+    .uuid()
+    .describe('Preferred vehicle model ID from the active catalog'),
 });
 
 export const loginDocSchema = z.object({
@@ -63,8 +69,27 @@ export const updateProfileDocSchema = z.object({
   name: z.string().optional(),
   email: z.string().optional(),
   phone: z.string().optional(),
+  vehicleModelId: z
+    .string()
+    .uuid()
+    .nullable()
+    .optional()
+    .describe('Preferred vehicle model ID; null clears the selection'),
+});
+
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).max(128),
+  newPassword: z.string().min(8).max(128),
+});
+
+export const changePasswordDocSchema = z.object({
+  currentPassword: z.string().describe('Write-only. Current account password.'),
+  newPassword: z
+    .string()
+    .describe('Write-only. Minimum 8 characters.'),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
+export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;

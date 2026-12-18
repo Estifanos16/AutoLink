@@ -5,6 +5,8 @@ import { prisma } from '../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
 import { authenticate } from '../plugins/auth.js';
 import {
+  changePasswordDocSchema,
+  changePasswordSchema,
   loginDocSchema,
   loginSchema,
   registerDocSchema,
@@ -20,6 +22,13 @@ const userSelect = {
   phone: true,
   role: true,
   createdAt: true,
+  preferredVehicle: {
+    select: {
+      id: true,
+      name: true,
+      brand: { select: { id: true, name: true } },
+    },
+  },
 } satisfies Prisma.UserSelect;
 
 type UserDto = Prisma.UserGetPayload<{ select: typeof userSelect }>;
@@ -30,8 +39,32 @@ const toUserDto = (user: UserDto) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  vehicle: user.preferredVehicle
+    ? {
+        id: user.preferredVehicle.id,
+        name: user.preferredVehicle.name,
+        brand: user.preferredVehicle.brand,
+      }
+    : null,
   createdAt: user.createdAt.toISOString(),
 });
+
+const vehicleSelect = {
+  id: true,
+  name: true,
+  brand: { select: { id: true, name: true } },
+} as const;
+
+async function findActiveVehicleModel(vehicleModelId: string) {
+  return prisma.vehicleModel.findFirst({
+    where: {
+      id: vehicleModelId,
+      isActive: true,
+      brand: { isActive: true },
+    },
+    select: vehicleSelect,
+  });
+}
 
 const invalidCredentials = {
   statusCode: 401,
@@ -47,9 +80,25 @@ const userDtoJsonSchema = {
     email: { type: ['string', 'null'] },
     phone: { type: ['string', 'null'] },
     role: { type: 'string', enum: ['DRIVER', 'ADMIN'] },
+    vehicle: {
+      type: ['object', 'null'],
+      properties: {
+        id: { type: 'string', format: 'uuid' },
+        name: { type: 'string' },
+        brand: {
+          type: 'object',
+          properties: {
+            id: { type: 'string', format: 'uuid' },
+            name: { type: 'string' },
+          },
+          required: ['id', 'name'],
+        },
+      },
+      required: ['id', 'name', 'brand'],
+    },
     createdAt: { type: 'string', format: 'date-time' },
   },
-  required: ['id', 'name', 'email', 'phone', 'role', 'createdAt'],
+  required: ['id', 'name', 'email', 'phone', 'role', 'vehicle', 'createdAt'],
 };
 
 const authResponseJsonSchema = {
@@ -121,12 +170,22 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
+      const vehicle = await findActiveVehicleModel(input.vehicleModelId);
+      if (!vehicle) {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'Selected vehicle is not available',
+        });
+      }
+
       const user = await prisma.user.create({
         data: {
           name: input.name,
           email: input.email,
           phone: input.phone,
           passwordHash: await hashPassword(input.password),
+          vehicleModelId: vehicle.id,
         },
         select: userSelect,
       });
@@ -206,7 +265,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       tags: ['Auth'],
       summary: 'Update the authenticated user profile',
       description:
-        'Only name, email and phone may be updated. Role, password and account status cannot be changed here.',
+        'Only name, email, phone and preferred vehicle may be updated. Role, password and account status cannot be changed here.',
       security: [{ bearerAuth: [] }],
       body: jsonSchema(updateProfileDocSchema),
       response: {
@@ -240,17 +299,82 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
         }
       }
 
+      if (input.vehicleModelId) {
+        const vehicle = await findActiveVehicleModel(input.vehicleModelId);
+        if (!vehicle) {
+          return reply.code(400).send({
+            statusCode: 400,
+            error: 'Bad Request',
+            message: 'Selected vehicle is not available',
+          });
+        }
+      }
+
       const user = await prisma.user.update({
         where: { id: request.user.sub },
         data: {
           ...(input.name !== undefined ? { name: input.name } : {}),
           ...(input.email !== undefined ? { email: input.email } : {}),
           ...(input.phone !== undefined ? { phone: input.phone } : {}),
+          ...(input.vehicleModelId !== undefined
+            ? { vehicleModelId: input.vehicleModelId }
+            : {}),
         },
         select: userSelect,
       });
 
       return toUserDto(user);
+    },
+  });
+
+  app.post('/change-password', {
+    config: {
+      rateLimit: { max: 10, timeWindow: '1 minute' },
+    },
+    schema: {
+      tags: ['Auth'],
+      summary: 'Change the authenticated user password',
+      description:
+        'Requires the current password. The new password must be 8-128 characters.',
+      security: [{ bearerAuth: [] }],
+      body: jsonSchema(changePasswordDocSchema),
+      response: {
+        200: {
+          type: 'object',
+          properties: { message: { type: 'string' } },
+          required: ['message'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+      },
+    },
+    preHandler: authenticate,
+    handler: async (request, reply) => {
+      const input = changePasswordSchema.parse(request.body);
+
+      const user = await prisma.user.findUniqueOrThrow({
+        where: { id: request.user.sub },
+        select: { passwordHash: true },
+      });
+
+      const currentOk = await verifyPassword(
+        input.currentPassword,
+        user.passwordHash,
+      );
+      if (!currentOk) {
+        return reply.code(400).send({
+          statusCode: 400,
+          error: 'Bad Request',
+          message: 'Current password is incorrect',
+        });
+      }
+
+      await prisma.user.update({
+        where: { id: request.user.sub },
+        data: { passwordHash: await hashPassword(input.newPassword) },
+      });
+
+      return { message: 'Password updated' };
     },
   });
 }
