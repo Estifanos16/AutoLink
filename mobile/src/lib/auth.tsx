@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { ApiError } from './api';
+import { apiRequest, ApiError } from './api';
 import { clearSession, getSession, saveSession } from './storage';
 import type { User } from './types';
 import {
@@ -22,10 +22,16 @@ type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated' | 'error';
 interface AuthContextValue {
   status: AuthStatus;
   user: User | null;
+  token: string | null;
   login: (identifier: string, password: string) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   retrySession: () => void;
+  updateProfile: (input: {
+    name?: string;
+    email?: string;
+    phone?: string;
+  }) => Promise<User>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -36,13 +42,13 @@ const isAuthRejection = (error: unknown) =>
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [user, setUser] = useState<User | null>(null);
+  const [token, setToken] = useState<string | null>(null);
 
   const restore = useCallback(async () => {
-    setStatus('loading');
-
     const session = await getSession();
     if (!session) {
       setUser(null);
+      setToken(null);
       setStatus('unauthenticated');
       return;
     }
@@ -50,12 +56,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const freshUser = await fetchMe(session.token);
       setUser(freshUser);
+      setToken(session.token);
       setStatus('authenticated');
     } catch (error) {
       if (isAuthRejection(error)) {
         // Token is definitively invalid or expired: drop it.
         await clearSession().catch(() => undefined);
         setUser(null);
+        setToken(null);
         setStatus('unauthenticated');
       } else {
         // Offline, timeout, 5xx, etc.: keep the stored session and let the
@@ -66,39 +74,81 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void restore();
+    // Deferred so session restore never blocks the initial render and all
+    // state updates inside restore() happen asynchronously.
+    const timeout = setTimeout(() => void restore(), 0);
+    return () => clearTimeout(timeout);
   }, [restore]);
 
   const retrySession = useCallback(() => {
+    setStatus('loading');
     void restore();
   }, [restore]);
 
   const login = useCallback(async (identifier: string, password: string) => {
-    const { user: loggedInUser, token } = await loginDriver(
+    const { user: loggedInUser, token: jwt } = await loginDriver(
       identifier,
       password,
     );
-    await saveSession({ token, user: loggedInUser });
+    await saveSession({ token: jwt, user: loggedInUser });
     setUser(loggedInUser);
+    setToken(jwt);
     setStatus('authenticated');
   }, []);
 
   const register = useCallback(async (input: RegisterInput) => {
-    const { user: newUser, token } = await registerDriver(input);
-    await saveSession({ token, user: newUser });
+    const { user: newUser, token: jwt } = await registerDriver(input);
+    await saveSession({ token: jwt, user: newUser });
     setUser(newUser);
+    setToken(jwt);
     setStatus('authenticated');
   }, []);
 
   const logout = useCallback(async () => {
     await clearSession().catch(() => undefined);
     setUser(null);
+    setToken(null);
     setStatus('unauthenticated');
   }, []);
 
+  const updateProfile = useCallback(
+    async (input: { name?: string; email?: string; phone?: string }) => {
+      if (!token || !user) {
+        throw new ApiError(401, 'Not authenticated');
+      }
+      const updated = await apiRequest<User>('/auth/me', {
+        method: 'PATCH',
+        body: input,
+        token,
+      });
+      setUser(updated);
+      await saveSession({ token, user: updated }).catch(() => undefined);
+      return updated;
+    },
+    [token, user],
+  );
+
   const value = useMemo<AuthContextValue>(
-    () => ({ status, user, login, register, logout, retrySession }),
-    [status, user, login, register, logout, retrySession],
+    () => ({
+      status,
+      user,
+      token,
+      login,
+      register,
+      logout,
+      retrySession,
+      updateProfile,
+    }),
+    [
+      status,
+      user,
+      token,
+      login,
+      register,
+      logout,
+      retrySession,
+      updateProfile,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
