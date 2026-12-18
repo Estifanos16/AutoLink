@@ -1,7 +1,7 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { Button, FormError, Input } from '../../src/components/ui';
+import { Button, COLORS, FormError, Input } from '../../src/components/ui';
 import { AuthScaffold } from '../../src/features/auth/AuthScaffold';
 import { useAuth } from '../../src/lib/auth';
 import { validateLogin, type FieldErrors } from '../../src/lib/validation';
@@ -61,7 +61,8 @@ export default function LoginScreen() {
       <Button title="Sign in" onPress={handleSubmit} loading={loading} />
       <Link href="/(auth)/register" style={styles.link}>
         <Text style={styles.linkText}>
-          Don&apos;t have an account? <Text style={styles.linkBold}>Register</Text>
+          Don&apos;t have an account?{' '}
+          <Text style={styles.linkBold}>Register</Text>
         </Text>
       </Link>
     </AuthScaffold>
@@ -70,6 +71,6 @@ export default function LoginScreen() {
 
 const styles = StyleSheet.create({
   link: { marginTop: 16, alignSelf: 'center' },
-  linkText: { color: '#6b7280', fontSize: 14 },
-  linkBold: { color: '#2563eb', fontWeight: '600' },
+  linkText: { color: COLORS.muted, fontSize: 14 },
+  linkBold: { color: COLORS.primary, fontWeight: '700' },
 });

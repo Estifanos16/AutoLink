@@ -8,7 +8,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { COLORS } from '../../components/ui';
+import { Ionicons } from '@expo/vector-icons';
+import { COLORS, RADIUS } from '../../components/ui';
 
 interface AuthScaffoldProps {
   title: string;
@@ -18,7 +19,7 @@ interface AuthScaffoldProps {
 
 export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
   return (
-    <SafeAreaView style={styles.safe}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -27,8 +28,14 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.card}>
+          <View style={styles.header}>
+            <View style={styles.logoBadge}>
+              <Ionicons name="car-sport" size={30} color="#fff" />
+            </View>
             <Text style={styles.brand}>AutoLink</Text>
+            <Text style={styles.tagline}>Your vehicle companion</Text>
+          </View>
+          <View style={styles.card}>
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
             {children}
@@ -40,38 +47,52 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: '#f9fafb' },
+  safe: { flex: 1, backgroundColor: COLORS.background },
   flex: { flex: 1 },
   scroll: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: 20,
+    paddingTop: 48,
   },
-  card: {
-    backgroundColor: '#fff',
-    borderRadius: 16,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: '#e5e7eb',
+  header: { alignItems: 'center', marginBottom: 24 },
+  logoBadge: {
+    width: 64,
+    height: 64,
+    borderRadius: 20,
+    backgroundColor: COLORS.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
   },
   brand: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
-    color: COLORS.primary,
-    textAlign: 'center',
-    marginBottom: 4,
+    color: COLORS.text,
+    letterSpacing: 0.3,
+  },
+  tagline: {
+    fontSize: 13,
+    color: COLORS.muted,
+    marginTop: 2,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   title: {
     fontSize: 20,
-    fontWeight: '700',
-    color: '#111827',
-    textAlign: 'center',
+    fontWeight: '800',
+    color: COLORS.text,
     marginBottom: 4,
   },
   subtitle: {
     fontSize: 14,
-    color: '#6b7280',
-    textAlign: 'center',
+    color: COLORS.muted,
     marginBottom: 20,
+    lineHeight: 20,
   },
 });
