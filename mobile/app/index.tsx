@@ -1,35 +1,29 @@
-import { StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Redirect } from 'expo-router';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { useAuth } from '../src/lib/auth';
+import { COLORS } from '../src/components/ui';
 
-export default function HomeScreen() {
-  return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.content}>
-        <Text style={styles.title}>AutoLink</Text>
-        <Text style={styles.subtitle}>Driver app scaffold</Text>
+export default function Index() {
+  const { status } = useAuth();
+
+  if (status === 'loading' || status === 'error') {
+    return (
+      <View style={styles.loading}>
+        <ActivityIndicator size="large" color={COLORS.primary} />
       </View>
-    </SafeAreaView>
+    );
+  }
+
+  return (
+    <Redirect href={status === 'authenticated' ? '/(app)' : '/(auth)/login'} />
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: '#fff',
-  },
-  content: {
+  loading: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-  },
-  title: {
-    fontSize: 32,
-    fontWeight: '700',
-    color: '#111827',
-  },
-  subtitle: {
-    fontSize: 16,
-    color: '#6b7280',
+    backgroundColor: '#fff',
   },
 });
