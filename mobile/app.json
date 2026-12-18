@@ -28,6 +28,23 @@
       "expo-router",
       "expo-secure-store",
       "expo-font"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "73a2ce89-983f-4def-bfa1-9964aa47f8a2"
+      }
+    },
+    "owner": "estifanos16",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/73a2ce89-983f-4def-bfa1-9964aa47f8a2"
+    }
   }
 }
