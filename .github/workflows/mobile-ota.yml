@@ -1,0 +1,127 @@
+name: Mobile OTA Update
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - '.github/workflows/mobile-ota.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ota-production
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    name: Mobile quality checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck
+        run: npm run typecheck
+
+      - name: ESLint
+        run: npm run lint
+
+      - name: Jest tests
+        run: npm test -- --ci
+
+  ota-compat:
+    name: OTA compatibility check
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      safe: ${{ steps.check.outputs.safe }}
+      reason: ${{ steps.check.outputs.reason }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check OTA compatibility
+        id: check
+        env:
+          BASE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+          IS_PUSH: ${{ github.event_name == 'push' }}
+        run: |
+          if [ "$IS_PUSH" = "true" ] && [ -n "$BASE_SHA" ] && [ "$BASE_SHA" != "0000000000000000000000000000000000000000" ]; then
+            BASE="$BASE_SHA"
+          else
+            # Manual dispatch (or first push): compare against the previous commit.
+            BASE="HEAD~1"
+          fi
+          # Execute the classifier from the BASE commit so this push cannot
+          # weaken or replace the guard in the same commit. If the base
+          # classifier is unavailable, fail closed and skip publishing.
+          if git cat-file -e "${BASE}:mobile/scripts/ota-compat.mjs" 2>/dev/null; then
+            git show "${BASE}:mobile/scripts/ota-compat.mjs" > "$RUNNER_TEMP/ota-compat.mjs"
+            node "$RUNNER_TEMP/ota-compat.mjs" --base "$BASE" --head "$HEAD_SHA"
+          else
+            {
+              echo "safe=false"
+              echo "reason=base classifier unavailable; failing closed"
+            } >> "$GITHUB_OUTPUT"
+            echo "[ota-compat] safe=false reason=base classifier unavailable; failing closed"
+          fi
+
+  publish:
+    name: Publish EAS production update
+    needs: [checks, ota-compat]
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      needs.ota-compat.outputs.safe == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish EAS Update
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >
+          npx --yes eas-cli@28.5.0 update
+          --channel production
+          --message "Production update: ${{ github.sha }}"
+          --non-interactive
