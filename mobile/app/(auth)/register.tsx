@@ -1,9 +1,12 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
-import { Button, FormError, Input } from '../../src/components/ui';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { Button, COLORS, FormError, Input } from '../../src/components/ui';
+import { VehiclePicker } from '../../src/components/VehiclePicker';
 import { AuthScaffold } from '../../src/features/auth/AuthScaffold';
 import { useAuth } from '../../src/lib/auth';
+import type { VehicleModel } from '../../src/lib/types';
 import { validateRegister, type FieldErrors } from '../../src/lib/validation';
 
 export default function RegisterScreen() {
@@ -12,12 +15,22 @@ export default function RegisterScreen() {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [vehicle, setVehicle] = useState<VehicleModel | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit() {
-    const values = { name, email, phone, password };
+    const values = {
+      name,
+      email,
+      phone,
+      password,
+      confirmPassword,
+      vehicleModelId: vehicle?.id ?? '',
+    };
     const fieldErrors = validateRegister(values);
     setErrors(fieldErrors);
     setFormError(null);
@@ -28,13 +41,16 @@ export default function RegisterScreen() {
       await register({
         name: name.trim(),
         password,
+        vehicleModelId: vehicle!.id,
         ...(email.trim() ? { email: email.trim() } : {}),
         ...(phone.trim() ? { phone: phone.trim().replace(/[\s\-()]/g, '') } : {}),
       });
       router.replace('/(app)');
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Registration failed. Try again.',
+        error instanceof Error
+          ? error.message
+          : 'Registration failed. Try again.',
       );
     } finally {
       setLoading(false);
@@ -44,7 +60,7 @@ export default function RegisterScreen() {
   return (
     <AuthScaffold
       title="Create account"
-      subtitle="Register as a driver to get started"
+      subtitle="Register as a driver and tell us about your vehicle"
     >
       <FormError message={formError} />
       <Input
@@ -85,18 +101,100 @@ export default function RegisterScreen() {
         textContentType="newPassword"
         error={errors.password}
       />
+      <Input
+        label="Confirm password"
+        value={confirmPassword}
+        onChangeText={setConfirmPassword}
+        secureTextEntry
+        autoComplete="new-password"
+        textContentType="newPassword"
+        error={errors.confirmPassword}
+      />
+
+      <Text style={styles.vehicleLabel}>Your vehicle</Text>
+      <Pressable
+        style={[styles.vehicleButton, errors.vehicle && styles.vehicleError]}
+        onPress={() => setPickerVisible(true)}
+        accessibilityRole="button"
+      >
+        <Ionicons
+          name="car-sport"
+          size={20}
+          color={vehicle ? COLORS.primary : COLORS.muted}
+        />
+        <Text
+          style={[styles.vehicleText, !vehicle && styles.vehiclePlaceholder]}
+          numberOfLines={1}
+        >
+          {vehicle
+            ? `${vehicle.brand.name} ${vehicle.name}`
+            : 'Select brand & model'}
+        </Text>
+        {vehicle ? (
+          <Pressable
+            onPress={() => setVehicle(null)}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Clear vehicle selection"
+          >
+            <Ionicons name="close-circle" size={20} color={COLORS.muted} />
+          </Pressable>
+        ) : (
+          <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+        )}
+      </Pressable>
+      {errors.vehicle ? (
+        <Text style={styles.vehicleErrorText}>{errors.vehicle}</Text>
+      ) : null}
+
+      <View style={{ height: 8 }} />
       <Button title="Create account" onPress={handleSubmit} loading={loading} />
       <Link href="/(auth)/login" style={styles.link}>
         <Text style={styles.linkText}>
           Already have an account? <Text style={styles.linkBold}>Sign in</Text>
         </Text>
       </Link>
+
+      <VehiclePicker
+        visible={pickerVisible}
+        onSelect={(model) => setVehicle(model)}
+        onClose={() => setPickerVisible(false)}
+      />
     </AuthScaffold>
   );
 }
 
 const styles = StyleSheet.create({
+  vehicleLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: COLORS.text,
+    marginBottom: 6,
+    letterSpacing: 0.2,
+  },
+  vehicleButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    backgroundColor: COLORS.surface,
+    marginBottom: 4,
+  },
+  vehicleError: { borderColor: COLORS.danger },
+  vehicleText: { flex: 1, fontSize: 16, fontWeight: '600', color: COLORS.text },
+  vehiclePlaceholder: { color: COLORS.muted, fontWeight: '500' },
+  vehicleErrorText: {
+    color: COLORS.danger,
+    fontSize: 13,
+    marginTop: 4,
+    marginBottom: 10,
+    fontWeight: '500',
+  },
   link: { marginTop: 16, alignSelf: 'center' },
-  linkText: { color: '#6b7280', fontSize: 14 },
-  linkBold: { color: '#2563eb', fontWeight: '600' },
+  linkText: { color: COLORS.muted, fontSize: 14 },
+  linkBold: { color: COLORS.primary, fontWeight: '700' },
 });

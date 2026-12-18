@@ -7,6 +7,8 @@ export interface RegisterFormValues {
   email: string;
   phone: string;
   password: string;
+  confirmPassword: string;
+  vehicleModelId: string;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -42,6 +44,48 @@ export function validateRegister(values: RegisterFormValues): FieldErrors {
     errors.password = 'Password must be at least 8 characters';
   } else if (values.password.length > 128) {
     errors.password = 'Password must be 128 characters or fewer';
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = 'Please confirm your password';
+  } else if (values.confirmPassword !== values.password) {
+    errors.confirmPassword = 'Passwords do not match';
+  }
+
+  if (!values.vehicleModelId) {
+    errors.vehicle = 'Please select your vehicle';
+  }
+
+  return errors;
+}
+
+export interface ChangePasswordValues {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+export function validateChangePassword(
+  values: ChangePasswordValues,
+): FieldErrors {
+  const errors: FieldErrors = {};
+
+  if (!values.currentPassword) {
+    errors.currentPassword = 'Current password is required';
+  }
+
+  if (!values.newPassword) {
+    errors.newPassword = 'New password is required';
+  } else if (values.newPassword.length < 8) {
+    errors.newPassword = 'Password must be at least 8 characters';
+  } else if (values.newPassword.length > 128) {
+    errors.newPassword = 'Password must be 128 characters or fewer';
+  }
+
+  if (!values.confirmPassword) {
+    errors.confirmPassword = 'Please confirm your new password';
+  } else if (values.confirmPassword !== values.newPassword) {
+    errors.confirmPassword = 'Passwords do not match';
   }
 
   return errors;

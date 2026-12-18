@@ -1,0 +1,263 @@
+import { useEffect, useState } from 'react';
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import {
+  EmptyView,
+  ErrorView,
+  LoadingView,
+} from './Screen';
+import { COLORS, RADIUS } from './ui';
+import { listBrands, listModels } from '../features/vehicles/api';
+import type {
+  VehicleBrand,
+  VehicleModel,
+} from '../lib/types';
+
+interface VehiclePickerProps {
+  visible: boolean;
+  title?: string;
+  confirmLabel?: string;
+  onSelect: (model: VehicleModel) => void;
+  onClose: () => void;
+}
+
+type Step = 'brand' | 'model';
+
+/**
+ * Two-step brand → model picker backed by the public vehicle catalog.
+ * Selecting a different brand resets the model step.
+ */
+export function VehiclePicker({
+  visible,
+  title = 'Select your vehicle',
+  confirmLabel = 'Select',
+  onSelect,
+  onClose,
+}: VehiclePickerProps) {
+  const [step, setStep] = useState<Step>('brand');
+  const [brand, setBrand] = useState<VehicleBrand | null>(null);
+  const [brands, setBrands] = useState<VehicleBrand[] | null>(null);
+  const [models, setModels] = useState<VehicleModel[] | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    // Deferred so state resets never run synchronously inside the effect.
+    const timeout = setTimeout(() => {
+      setStep('brand');
+      setBrand(null);
+      setModels(null);
+      setError(null);
+      setLoading(true);
+      listBrands(1, 100)
+        .then((res) => setBrands(res.data))
+        .catch((e: unknown) =>
+          setError(e instanceof Error ? e.message : 'Could not load brands'),
+        )
+        .finally(() => setLoading(false));
+    }, 0);
+    return () => clearTimeout(timeout);
+  }, [visible, reloadKey]);
+
+  useEffect(() => {
+    if (step !== 'model' || !brand) return;
+    const timeout = setTimeout(() => {
+      setLoading(true);
+      setError(null);
+      setModels(null);
+      listModels({ brandId: brand.id, pageSize: 100 })
+        .then((res) => setModels(res.data))
+        .catch((e: unknown) =>
+          setError(e instanceof Error ? e.message : 'Could not load models'),
+        )
+        .finally(() => setLoading(false));
+    }, 0);
+    return () => clearTimeout(timeout);
+  }, [step, brand, reloadKey]);
+
+  function handleBrandPress(item: VehicleBrand) {
+    setBrand(item);
+    setStep('model');
+  }
+
+  function handleClose() {
+    onClose();
+  }
+
+  return (
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      onRequestClose={handleClose}
+    >
+      <View style={styles.container}>
+        <View style={styles.header}>
+          <Pressable onPress={handleClose} hitSlop={10} accessibilityRole="button">
+            <Ionicons name="close" size={24} color={COLORS.text} />
+          </Pressable>
+          <Text style={styles.headerTitle}>{title}</Text>
+          <View style={styles.headerSpacer} />
+        </View>
+
+        {step === 'model' && brand ? (
+          <Pressable
+            style={styles.backRow}
+            onPress={() => {
+              setStep('brand');
+              setModels(null);
+            }}
+            accessibilityRole="button"
+          >
+            <Ionicons name="chevron-back" size={18} color={COLORS.primary} />
+            <Text style={styles.backText}>{brand.name}</Text>
+          </Pressable>
+        ) : null}
+
+        {loading ? <LoadingView label="Loading…" /> : null}
+        {error ? (
+          <ErrorView message={error} onRetry={() => setReloadKey((k) => k + 1)} />
+        ) : null}
+
+        {!loading && !error && step === 'brand' && brands ? (
+          brands.length === 0 ? (
+            <EmptyView
+              title="No brands available"
+              subtitle="The vehicle catalog is empty."
+              icon="car-outline"
+            />
+          ) : (
+            <FlatList
+              data={brands}
+              keyExtractor={(b) => b.id}
+              contentContainerStyle={styles.list}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.row}
+                  onPress={() => handleBrandPress(item)}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.rowIcon}>
+                    <Ionicons name="car-sport" size={20} color={COLORS.primary} />
+                  </View>
+                  <Text style={styles.rowTitle}>{item.name}</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+                </Pressable>
+              )}
+            />
+          )
+        ) : null}
+
+        {!loading && !error && step === 'model' && models ? (
+          models.length === 0 ? (
+            <EmptyView
+              title="No models available"
+              subtitle={`${brand?.name ?? 'This brand'} has no active models yet.`}
+              icon="car-outline"
+            />
+          ) : (
+            <FlatList
+              data={models}
+              keyExtractor={(m) => m.id}
+              contentContainerStyle={styles.list}
+              renderItem={({ item }) => (
+                <Pressable
+                  style={styles.row}
+                  onPress={() => {
+                    onSelect(item);
+                    handleClose();
+                  }}
+                  accessibilityRole="button"
+                >
+                  <View style={styles.rowIcon}>
+                    <Ionicons name="car" size={20} color={COLORS.primary} />
+                  </View>
+                  <View style={styles.rowText}>
+                    <Text style={styles.rowTitle}>{item.name}</Text>
+                    {item.description ? (
+                      <Text style={styles.rowSubtitle} numberOfLines={2}>
+                        {item.description}
+                      </Text>
+                    ) : null}
+                  </View>
+                </Pressable>
+              )}
+            />
+          )
+        ) : null}
+
+        {step === 'model' && models && models.length > 0 ? (
+          <Text style={styles.footerHint}>
+            Tap a model to {confirmLabel.toLowerCase()}
+          </Text>
+        ) : null}
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: COLORS.background },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    backgroundColor: COLORS.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.border,
+  },
+  headerTitle: {
+    fontSize: 17,
+    fontWeight: '800',
+    color: COLORS.text,
+  },
+  headerSpacer: { width: 24 },
+  backRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    backgroundColor: COLORS.surface,
+  },
+  backText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
+  list: { padding: 16, gap: 10 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.lg,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    padding: 14,
+  },
+  rowIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    backgroundColor: COLORS.primarySoft,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  rowText: { flex: 1 },
+  rowTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
+  rowSubtitle: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
+  footerHint: {
+    textAlign: 'center',
+    fontSize: 12,
+    color: COLORS.muted,
+    paddingBottom: 16,
+  },
+});

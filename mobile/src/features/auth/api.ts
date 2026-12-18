@@ -6,6 +6,7 @@ export interface RegisterInput {
   password: string;
   email?: string;
   phone?: string;
+  vehicleModelId: string;
 }
 
 export function registerDriver(input: RegisterInput): Promise<AuthResponse> {
@@ -27,4 +28,16 @@ export function loginDriver(
 
 export function fetchMe(token: string): Promise<User> {
   return apiRequest<User>('/auth/me', { token });
+}
+
+export function changePassword(
+  token: string,
+  currentPassword: string,
+  newPassword: string,
+): Promise<{ message: string }> {
+  return apiRequest<{ message: string }>('/auth/change-password', {
+    method: 'POST',
+    body: { currentPassword, newPassword },
+    token,
+  });
 }
