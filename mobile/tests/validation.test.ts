@@ -1,4 +1,9 @@
-import { validateLogin, validateRegister } from '../src/lib/validation';
+import {
+  validateAssistanceDescription,
+  validateLogin,
+  validateProfile,
+  validateRegister,
+} from '../src/lib/validation';
 
 describe('validateLogin', () => {
   it('requires identifier and password', () => {
@@ -53,5 +58,45 @@ describe('validateRegister', () => {
   it('enforces password minimum length', () => {
     expect(validateRegister({ ...base, password: 'short' }).password).toBeDefined();
     expect(validateRegister({ ...base, password: '' }).password).toBeDefined();
+  });
+});
+
+describe('validateProfile', () => {
+  const base = { name: 'Test Driver', email: 'd@example.com', phone: '+251911234567' };
+
+  it('accepts valid profile values', () => {
+    expect(validateProfile(base)).toEqual({});
+  });
+
+  it('allows empty email and phone (fields are optional on update)', () => {
+    expect(validateProfile({ name: 'Test', email: '', phone: '' })).toEqual({});
+  });
+
+  it('requires a name', () => {
+    expect(validateProfile({ ...base, name: '' }).name).toBeDefined();
+  });
+
+  it('rejects malformed email and phone when provided', () => {
+    expect(validateProfile({ ...base, email: 'bad' }).email).toBeDefined();
+    expect(validateProfile({ ...base, phone: '12' }).phone).toBeDefined();
+  });
+});
+
+describe('validateAssistanceDescription', () => {
+  it('requires at least 10 characters', () => {
+    expect(validateAssistanceDescription('short').description).toBeDefined();
+    expect(validateAssistanceDescription('   ').description).toBeDefined();
+  });
+
+  it('accepts a valid description', () => {
+    expect(
+      validateAssistanceDescription('My car will not start in the morning'),
+    ).toEqual({});
+  });
+
+  it('rejects descriptions over 2000 characters', () => {
+    expect(
+      validateAssistanceDescription('x'.repeat(2001)).description,
+    ).toBeDefined();
   });
 });
