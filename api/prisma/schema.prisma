@@ -22,6 +22,20 @@ enum AssistanceStatus {
   CANCELLED
 }
 
+enum MediaType {
+  IMAGE
+  DIAGRAM
+  VIDEO
+  AUDIO
+  DOCUMENT
+}
+
+enum ImportStatus {
+  VALIDATED
+  IMPORTED
+  FAILED
+}
+
 model User {
   id           String              @id @default(uuid()) @db.Uuid
   name         String
@@ -37,6 +51,7 @@ model User {
 
   assistanceRequests AssistanceRequest[]
   guides              Guide[]
+  importBatches       ImportBatch[]
   preferredVehicle    VehicleModel?  @relation(fields: [vehicleModelId], references: [id], onDelete: SetNull)
 }
 
@@ -63,6 +78,11 @@ model VehicleModel {
 
   brand VehicleBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
   drivers User[]
+  generations VehicleGeneration[]
+  configurations VehicleConfiguration[]
+  guideLinks GuideVehicle[]
+  procedureLinks ProcedureVehicle[]
+  problemLinks ProblemVehicle[]
 
   @@unique([brandId, name])
   @@index([brandId])
@@ -83,6 +103,7 @@ model Guide {
   updatedAt   DateTime  @updatedAt
 
   author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  vehicles GuideVehicle[]
 
   @@index([category])
   @@index([isPublished])
@@ -100,4 +121,241 @@ model AssistanceRequest {
 
   @@index([driverId])
   @@index([status])
+}
+
+model VehicleGeneration {
+  id           String   @id @default(uuid()) @db.Uuid
+  modelId      String   @db.Uuid
+  name         String
+  chassisCode  String?
+  yearStart    Int?
+  yearEnd      Int?
+  description  String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  model          VehicleModel           @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  configurations VehicleConfiguration[]
+
+  @@unique([modelId, name])
+  @@index([modelId])
+  @@index([isActive])
+}
+
+model VehicleConfiguration {
+  id             String   @id @default(uuid()) @db.Uuid
+  modelId        String   @db.Uuid
+  generationId   String?  @db.Uuid
+  name           String
+  engineType     String?
+  fuelType       String?
+  displacementCc Int?
+  cylinders      Int?
+  horsepower     Int?
+  torqueNm       Int?
+  transmission   String?
+  drivetrain     String?
+  trim           String?
+  yearStart      Int?
+  yearEnd        Int?
+  description    String?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  model      VehicleModel        @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  generation VehicleGeneration?  @relation(fields: [generationId], references: [id], onDelete: SetNull)
+
+  @@unique([modelId, name])
+  @@index([modelId])
+  @@index([generationId])
+  @@index([isActive])
+}
+
+model VehicleSystem {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  slug        String   @unique
+  description String?
+  category    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  components  VehicleComponent[]
+  procedures  MaintenanceProcedure[]
+  problems    VehicleProblem[]
+
+  @@index([isActive])
+  @@index([category])
+}
+
+model VehicleComponent {
+  id          String   @id @default(uuid()) @db.Uuid
+  systemId    String   @db.Uuid
+  name        String
+  description String?
+  purpose     String?
+  location    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  system VehicleSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  procedures MaintenanceProcedure[]
+  problems VehicleProblem[]
+
+  @@unique([systemId, name])
+  @@index([systemId])
+  @@index([isActive])
+}
+
+model MaintenanceProcedure {
+  id             String   @id @default(uuid()) @db.Uuid
+  title          String
+  summary        String?
+  content        String
+  systemId       String?  @db.Uuid
+  componentId    String?  @db.Uuid
+  intervalKm     Int?
+  intervalMonths Int?
+  safetyNotes    String?
+  source         String?
+  isPublished    Boolean  @default(false)
+  publishedAt    DateTime?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  system    VehicleSystem?     @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  component VehicleComponent?  @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  vehicles  ProcedureVehicle[]
+
+  @@index([systemId])
+  @@index([componentId])
+  @@index([isPublished])
+}
+
+model VehicleProblem {
+  id                String   @id @default(uuid()) @db.Uuid
+  title             String
+  summary           String?
+  symptoms          String?
+  possibleCauses    String[]
+  diagnosticSteps   String[]
+  repairGuidance    String?
+  safetyWarnings    String[]
+  severity          String?
+  systemId          String?  @db.Uuid
+  componentId       String?  @db.Uuid
+  source            String?
+  isPublished       Boolean  @default(false)
+  publishedAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  system    VehicleSystem?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  component VehicleComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  vehicles  ProblemVehicle[]
+
+  @@index([systemId])
+  @@index([componentId])
+  @@index([isPublished])
+}
+
+model ProcedureVehicle {
+  procedureId String @db.Uuid
+  modelId     String @db.Uuid
+  createdAt   DateTime @default(now())
+
+  procedure MaintenanceProcedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+  model     VehicleModel         @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@id([procedureId, modelId])
+  @@index([modelId])
+}
+
+model ProblemVehicle {
+  problemId String @db.Uuid
+  modelId   String @db.Uuid
+  createdAt DateTime @default(now())
+
+  problem VehicleProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+  model   VehicleModel   @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@id([problemId, modelId])
+  @@index([modelId])
+}
+
+model GuideVehicle {
+  guideId   String   @db.Uuid
+  modelId   String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  guide Guide         @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  model VehicleModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+
+  @@id([guideId, modelId])
+  @@index([modelId])
+}
+
+model MediaAsset {
+  id          String    @id @default(uuid()) @db.Uuid
+  type        MediaType
+  url         String    @unique
+  title       String?
+  description String?
+  altText     String?
+  source      String?
+  license     String?
+  attribution String?
+  ownerType   String?
+  ownerId     String?   @db.Uuid
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([ownerType, ownerId])
+  @@index([isActive])
+}
+
+model DatasetSource {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @unique
+  license     String?
+  attribution String?
+  url         String?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  importBatches ImportBatch[]
+}
+
+model ImportBatch {
+  id           String       @id @default(uuid()) @db.Uuid
+  entityType   String
+  status       ImportStatus @default(VALIDATED)
+  dryRun       Boolean      @default(false)
+  sourceId     String?      @db.Uuid
+  sourceName   String?
+  license      String?
+  attribution  String?
+  fileName     String?
+  totalRecords Int          @default(0)
+  imported     Int          @default(0)
+  skipped      Int          @default(0)
+  failed       Int          @default(0)
+  errors       Json?
+  createdById  String?      @db.Uuid
+  createdAt    DateTime     @default(now())
+  completedAt  DateTime?
+
+  source    DatasetSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  createdBy User?          @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([entityType])
+  @@index([status])
+  @@index([createdAt])
 }
