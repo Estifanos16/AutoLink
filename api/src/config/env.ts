@@ -11,6 +11,9 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   JWT_SECRET: z.string().min(32),
   JWT_EXPIRES_IN: z.string().default('15m'),
+  // One-time secret guarding POST /api/v1/auth/bootstrap-owner. Optional so
+  // the API boots without it; the endpoint fails closed when unset.
+  OWNER_BOOTSTRAP_SECRET: z.string().min(1).optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

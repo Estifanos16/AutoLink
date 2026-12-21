@@ -1,10 +1,14 @@
+import { createHash, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { z } from 'zod';
+import { env } from '../config/index.js';
 import { prisma } from '../lib/prisma.js';
 import { hashPassword, verifyPassword } from '../lib/password.js';
-import { authenticate } from '../plugins/auth.js';
+import { authenticate, sendError } from '../plugins/auth.js';
 import {
+  bootstrapOwnerDocSchema,
+  bootstrapOwnerSchema,
   changePasswordDocSchema,
   changePasswordSchema,
   loginDocSchema,
@@ -21,6 +25,7 @@ const userSelect = {
   email: true,
   phone: true,
   role: true,
+  isOwner: true,
   createdAt: true,
   preferredVehicle: {
     select: {
@@ -39,6 +44,7 @@ const toUserDto = (user: UserDto) => ({
   email: user.email,
   phone: user.phone,
   role: user.role,
+  isOwner: user.isOwner,
   vehicle: user.preferredVehicle
     ? {
         id: user.preferredVehicle.id,
@@ -80,6 +86,7 @@ const userDtoJsonSchema = {
     email: { type: ['string', 'null'] },
     phone: { type: ['string', 'null'] },
     role: { type: 'string', enum: ['DRIVER', 'ADMIN'] },
+    isOwner: { type: 'boolean' },
     vehicle: {
       type: ['object', 'null'],
       properties: {
@@ -98,7 +105,7 @@ const userDtoJsonSchema = {
     },
     createdAt: { type: 'string', format: 'date-time' },
   },
-  required: ['id', 'name', 'email', 'phone', 'role', 'vehicle', 'createdAt'],
+  required: ['id', 'name', 'email', 'phone', 'role', 'isOwner', 'vehicle', 'createdAt'],
 };
 
 const authResponseJsonSchema = {
@@ -193,6 +200,109 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       const token = app.jwt.sign({ sub: user.id, role: user.role });
 
       return reply.code(201).send({ user: toUserDto(user), token });
+    },
+  });
+
+  app.post('/bootstrap-owner', {
+    config: {
+      // 10 attempts/min/IP: the endpoint is one-time use, so a tight limit
+      // is appropriate.
+      rateLimit: { max: 10, timeWindow: '1 minute' },
+    },
+    schema: {
+      tags: ['Auth'],
+      summary: 'Create the first platform Owner (one-time bootstrap)',
+      description:
+        'Creates the initial ADMIN account with isOwner = true. Only works while no Owner exists and requires the OWNER_BOOTSTRAP_SECRET env var to be configured; the secret must be sent in the x-owner-bootstrap-secret header. Remove the env var after setup.',
+      security: [],
+      body: jsonSchema(bootstrapOwnerDocSchema),
+      response: {
+        201: authResponseJsonSchema,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        404: errorJsonSchema,
+        409: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      // Fail closed: endpoint is inert unless the secret is configured.
+      const expected = env.OWNER_BOOTSTRAP_SECRET;
+      if (!expected) {
+        return sendError(reply, 404, 'Not Found', 'Not found');
+      }
+
+      const provided = request.headers['x-owner-bootstrap-secret'];
+      const providedStr = Array.isArray(provided) ? provided[0] : provided;
+      const providedHash = createHash('sha256')
+        .update(providedStr ?? '')
+        .digest();
+      const expectedHash = createHash('sha256').update(expected).digest();
+      if (!timingSafeEqual(providedHash, expectedHash)) {
+        return sendError(reply, 401, 'Unauthorized', 'Invalid bootstrap secret');
+      }
+
+      const input = bootstrapOwnerSchema.parse(request.body);
+      const passwordHash = await hashPassword(input.password);
+
+      // Serializable transaction + partial unique index on isOwner make the
+      // "exactly one owner" guarantee safe under concurrent requests.
+      let outcome: { kind: 'owner-exists' } | { kind: 'email-exists' } | { kind: 'created'; user: UserDto };
+      try {
+        outcome = await prisma.$transaction(
+          async (tx) => {
+            const existingOwner = await tx.user.findFirst({
+              where: { isOwner: true },
+              select: { id: true },
+            });
+            if (existingOwner) return { kind: 'owner-exists' } as const;
+
+            const emailTaken = await tx.user.findUnique({
+              where: { email: input.email },
+              select: { id: true },
+            });
+            if (emailTaken) return { kind: 'email-exists' } as const;
+
+            const user = await tx.user.create({
+              data: {
+                name: input.name,
+                email: input.email,
+                passwordHash,
+                role: 'ADMIN',
+                isOwner: true,
+              },
+              select: userSelect,
+            });
+            return { kind: 'created', user } as const;
+          },
+          { isolationLevel: 'Serializable' },
+        );
+      } catch (error) {
+        if (
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          (error.code === 'P2002' || error.code === 'P2034')
+        ) {
+          return sendError(
+            reply,
+            409,
+            'Conflict',
+            'An owner account already exists or a concurrent request won the race',
+          );
+        }
+        throw error;
+      }
+
+      if (outcome.kind === 'owner-exists') {
+        return sendError(reply, 409, 'Conflict', 'An owner account already exists');
+      }
+      if (outcome.kind === 'email-exists') {
+        return sendError(reply, 409, 'Conflict', 'An account with this email already exists');
+      }
+
+      const token = app.jwt.sign({
+        sub: outcome.user.id,
+        role: outcome.user.role,
+      });
+      return reply.code(201).send({ user: toUserDto(outcome.user), token });
     },
   });
 

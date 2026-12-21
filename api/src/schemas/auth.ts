@@ -77,9 +77,23 @@ export const updateProfileDocSchema = z.object({
     .describe('Preferred vehicle model ID; null clears the selection'),
 });
 
+export const bootstrapOwnerSchema = z.object({
+  name: z.string().trim().min(1).max(120),
+  email: emailSchema,
+  password: z.string().min(8).max(128),
+});
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).max(128),
   newPassword: z.string().min(8).max(128),
+});
+
+export const bootstrapOwnerDocSchema = z.object({
+  name: z.string().describe('Full name of the platform owner'),
+  email: z.string().describe('Email address; also used to log in'),
+  password: z
+    .string()
+    .describe('Write-only. Minimum 8 characters. Never returned by the API.'),
 });
 
 export const changePasswordDocSchema = z.object({
@@ -93,3 +107,4 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type ChangePasswordInput = z.infer<typeof changePasswordSchema>;
+export type BootstrapOwnerInput = z.infer<typeof bootstrapOwnerSchema>;

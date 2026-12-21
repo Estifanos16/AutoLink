@@ -9,6 +9,8 @@ declare module '@fastify/jwt' {
     user: {
       sub: string;
       role: 'DRIVER' | 'ADMIN';
+      /** Populated from the database by authenticate(); not a JWT claim. */
+      isOwner: boolean;
     };
   }
 }
