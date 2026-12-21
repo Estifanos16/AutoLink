@@ -1,6 +1,7 @@
 import { apiRequest } from '../../lib/api';
 import type {
   BrandDetail,
+  ModelOverview,
   Paginated,
   VehicleBrand,
   VehicleModel,
@@ -41,4 +42,8 @@ export function listModels(params: QueryParams = {}) {
 
 export function getModel(id: string) {
   return apiRequest<VehicleModel>(`/vehicles/models/${id}`);
+}
+
+export function getModelOverview(id: string) {
+  return apiRequest<ModelOverview>(`/vehicles/models/${id}/overview`);
 }

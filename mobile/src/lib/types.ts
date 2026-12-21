@@ -61,6 +61,150 @@ export interface BrandDetail extends VehicleBrand {
   models: VehicleModel[];
 }
 
+export interface VehicleRef {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
+}
+
+export interface VehicleGeneration {
+  id: string;
+  modelId: string;
+  name: string;
+  chassisCode: string | null;
+  yearStart: number | null;
+  yearEnd: number | null;
+  description: string | null;
+  isActive: boolean;
+  model: VehicleRef;
+  configurationCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VehicleConfiguration {
+  id: string;
+  modelId: string;
+  generationId: string | null;
+  name: string;
+  engineType: string | null;
+  fuelType: string | null;
+  displacementCc: number | null;
+  cylinders: number | null;
+  horsepower: number | null;
+  torqueNm: number | null;
+  transmission: string | null;
+  drivetrain: string | null;
+  trim: string | null;
+  yearStart: number | null;
+  yearEnd: number | null;
+  description: string | null;
+  isActive: boolean;
+  model: VehicleRef;
+  generation: { id: string; name: string } | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VehicleSystem {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  category: string | null;
+  isActive: boolean;
+  componentCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MaintenanceProcedure {
+  id: string;
+  title: string;
+  summary: string | null;
+  content: string;
+  systemId: string | null;
+  componentId: string | null;
+  intervalKm: number | null;
+  intervalMonths: number | null;
+  safetyNotes: string | null;
+  source: string | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  system: { id: string; name: string } | null;
+  component: { id: string; name: string } | null;
+  vehicles: VehicleRef[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface VehicleProblem {
+  id: string;
+  title: string;
+  summary: string | null;
+  symptoms: string | null;
+  possibleCauses: string[];
+  diagnosticSteps: string[];
+  repairGuidance: string | null;
+  safetyWarnings: string[];
+  severity: string | null;
+  systemId: string | null;
+  componentId: string | null;
+  source: string | null;
+  isPublished: boolean;
+  publishedAt: string | null;
+  system: { id: string; name: string } | null;
+  component: { id: string; name: string } | null;
+  vehicles: VehicleRef[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MediaAsset {
+  id: string;
+  type: 'IMAGE' | 'DIAGRAM' | 'VIDEO' | 'AUDIO' | 'DOCUMENT';
+  url: string;
+  title: string | null;
+  description: string | null;
+  altText: string | null;
+  source: string | null;
+  license: string | null;
+  attribution: string | null;
+  ownerType: string | null;
+  ownerId: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GuideVehicleLink {
+  id: string;
+  title: string;
+  slug: string;
+  summary: string | null;
+  category: string;
+  publishedAt: string | null;
+}
+
+export interface ModelOverviewModel {
+  id: string;
+  name: string;
+  description: string | null;
+  isActive: boolean;
+  brand: { id: string; name: string };
+}
+
+export interface ModelOverview {
+  model: ModelOverviewModel;
+  generations: VehicleGeneration[];
+  configurations: VehicleConfiguration[];
+  systems: VehicleSystem[];
+  procedures: MaintenanceProcedure[];
+  problems: VehicleProblem[];
+  guides: GuideVehicleLink[];
+  media: MediaAsset[];
+}
+
 export interface Guide {
   id: string;
   title: string;
@@ -71,6 +215,7 @@ export interface Guide {
   isPublished: boolean;
   publishedAt: string | null;
   authorId: string | null;
+  vehicles?: VehicleRef[];
   createdAt: string;
   updatedAt: string;
 }
