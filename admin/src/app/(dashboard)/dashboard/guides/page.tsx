@@ -1,7 +1,13 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+
+interface GuideVehicle {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
+}
 
 interface Guide {
   id: string;
@@ -12,6 +18,13 @@ interface Guide {
   isPublished: boolean;
   publishedAt: string | null;
   updatedAt: string;
+  vehicles: GuideVehicle[];
+}
+
+interface ModelOption {
+  id: string;
+  name: string;
+  brand: { id: string; name: string };
 }
 
 interface Paged<T> {
@@ -29,6 +42,9 @@ export default function GuidesPage() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
+  const [models, setModels] = useState<ModelOption[]>([]);
+  const [linkingId, setLinkingId] = useState<string | null>(null);
+  const [linkSelection, setLinkSelection] = useState<string[]>([]);
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
@@ -57,6 +73,18 @@ export default function GuidesPage() {
     const t = setTimeout(() => void load(), 250);
     return () => clearTimeout(t);
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<Paged<ModelOption>>('admin/vehicles/models', { query: { pageSize: 100 } })
+      .then((res) => {
+        if (!cancelled) setModels(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [api]);
 
   async function run(action: () => Promise<unknown>, okMessage: string) {
     setError(null);
@@ -172,18 +200,25 @@ export default function GuidesPage() {
             <tr>
               <th className="px-4 py-3">Title</th>
               <th className="px-4 py-3">Category</th>
+              <th className="px-4 py-3">Vehicles</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {guides.map((g) => (
-              <tr key={g.id}>
+              <Fragment key={g.id}>
+              <tr>
                 <td className="px-4 py-3">
                   <p className="font-medium">{g.title}</p>
                   <p className="text-xs text-slate-400">/{g.slug}</p>
                 </td>
                 <td className="px-4 py-3 text-slate-600">{g.category}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {g.vehicles.length === 0
+                    ? '—'
+                    : g.vehicles.map((v) => `${v.brand.name} ${v.name}`).join(', ')}
+                </td>
                 <td className="px-4 py-3">
                   <span
                     className={`rounded-full px-2 py-0.5 text-xs font-medium ${
@@ -194,6 +229,19 @@ export default function GuidesPage() {
                   </span>
                 </td>
                 <td className="space-x-2 px-4 py-3 text-right">
+                  <button
+                    onClick={() => {
+                      if (linkingId === g.id) {
+                        setLinkingId(null);
+                      } else {
+                        setLinkingId(g.id);
+                        setLinkSelection(g.vehicles.map((v) => v.id));
+                      }
+                    }}
+                    className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Vehicles
+                  </button>
                   <button
                     onClick={() =>
                       void run(
@@ -224,10 +272,57 @@ export default function GuidesPage() {
                   </button>
                 </td>
               </tr>
+              {linkingId === g.id && (
+                <tr>
+                  <td colSpan={5} className="bg-slate-50 px-4 py-3">
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="text-xs font-medium text-slate-500">Linked models:</span>
+                      <select
+                        multiple
+                        value={linkSelection}
+                        onChange={(e) =>
+                          setLinkSelection(Array.from(e.target.selectedOptions).map((o) => o.value))
+                        }
+                        className="h-28 w-96 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                      >
+                        {models.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.brand.name} {m.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="space-x-2">
+                        <button
+                          onClick={() =>
+                            void run(
+                              () =>
+                                api(`admin/guides/${g.id}/vehicles`, {
+                                  method: 'PUT',
+                                  body: { modelIds: linkSelection },
+                                }),
+                              'Vehicle links updated',
+                            ).then(() => setLinkingId(null))
+                          }
+                          className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                        >
+                          Save links
+                        </button>
+                        <button
+                          onClick={() => setLinkingId(null)}
+                          className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
             {guides.length === 0 && (
               <tr>
-                <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
+                <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
                   No guides found.
                 </td>
               </tr>

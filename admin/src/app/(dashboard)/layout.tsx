@@ -12,7 +12,10 @@ export default async function DashboardLayout({
   const navItems = [
     { href: '/dashboard', label: 'Overview' },
     { href: '/dashboard/vehicles', label: 'Vehicles' },
+    { href: '/dashboard/vehicle-data', label: 'Vehicle Data' },
+    { href: '/dashboard/knowledge', label: 'Knowledge' },
     { href: '/dashboard/guides', label: 'Guides' },
+    { href: '/dashboard/imports', label: 'Imports' },
     { href: '/dashboard/assistance', label: 'Assistance' },
     ...(user.isOwner
       ? [{ href: '/dashboard/admins', label: 'Admin Management' }]
