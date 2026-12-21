@@ -1,0 +1,2 @@
+type,url,title,description,altText,source,license,attribution,ownerType,ownerId
+IMAGE,https://example.com/image.jpg,Example diagram title,"Short description of what the media shows.","Alt text describing the image for accessibility.","Source name or URL","License identifier (e.g. CC BY-SA 4.0)","Creator / attribution string","VehicleSystem|VehicleComponent|MaintenanceProcedure|VehicleProblem|Guide|VehicleModel","UUID of the owning record (optional)"

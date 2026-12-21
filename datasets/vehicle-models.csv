@@ -1,0 +1,20 @@
+name,brand,description,isActive
+Camry,Toyota,"Midsize sedan positioned above the Corolla in Toyota's lineup.",true
+Corolla,Toyota,"Compact car and one of the world's best-selling nameplates.",true
+RAV4,Toyota,"Compact crossover SUV.",true
+Civic,Honda,"Compact car sold globally; one of the best-selling nameplates worldwide.",true
+Accord,Honda,"Midsize sedan.",true
+CR-V,Honda,"Compact crossover SUV.",true
+F-150,Ford,"Best-selling full-size pickup truck in the United States.",true
+Mustang,Ford,"Iconic American muscle car.",true
+Golf,Volkswagen,"Compact hatchback (Mk7/Mk8 generations covered here).",true
+Jetta,Volkswagen,"Compact sedan.",true
+3 Series,BMW,"Compact executive sedan (G20/G21 generation).",true
+C-Class,Mercedes-Benz,"Compact executive sedan (W206 generation).",true
+Elantra,Hyundai,"Compact sedan.",true
+Tucson,Hyundai,"Compact crossover SUV.",true
+Sportage,Kia,"Compact crossover SUV.",true
+Altima,Nissan,"Midsize sedan.",true
+Outback,Subaru,"Midsize wagon / crossover with standard AWD.",true
+CX-5,Mazda,"Compact crossover SUV.",true
+RX,Lexus,"Midsize luxury crossover SUV (AL10/AL20 generation).",true

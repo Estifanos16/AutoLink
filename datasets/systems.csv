@@ -1,0 +1,14 @@
+name,slug,description,category
+Engine,engine,"The engine and its immediate support systems: combustion, lubrication, ignition and air intake.",Powertrain
+Transmission,transmission,"Gearboxes, clutches, torque converters and drivelines that deliver power to the wheels.",Powertrain
+Braking System,brakes,"Service brakes, parking brakes, hydraulic circuits and anti-lock systems.",Chassis
+Suspension,suspension,"Springs, dampers, control arms and related hardware that support the vehicle and absorb road inputs.",Chassis
+Steering,steering,"Steering gear, linkages and assist systems that control wheel direction.",Chassis
+Electrical System,electrical,"Battery, charging, starting and vehicle wiring systems.",Electrical
+Cooling System,cooling,"Engine cooling, heater and climate-control thermal systems.",Thermal
+Fuel System,fuel,"Fuel storage, delivery, injection and metering systems.",Powertrain
+Exhaust & Emissions,exhaust-emissions,"Exhaust manifolds, catalytic converters, mufflers and emissions control devices.",Emissions
+HVAC,hvac,"Heating, ventilation and air conditioning systems including the cabin air path.",Comfort
+Drivetrain,drivetrain,"Differentials, driveshafts, transfer cases and AWD/4WD hardware.",Powertrain
+Body & Lighting,body-lighting,"Exterior and interior lighting, glass, wipers and body electrical accessories.",Body
+Wheels & Tires,wheels-tires,"Wheels, tires, TPMS and wheel-end hardware such as bearings and hubs.",Chassis
