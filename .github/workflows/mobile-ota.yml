@@ -123,5 +123,7 @@ jobs:
         run: >
           npx --yes eas-cli@28.5.0 update
           --channel production
+          --environment production
+          --platform android
           --message "Production update: ${{ github.sha }}"
           --non-interactive
