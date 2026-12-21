@@ -3,18 +3,21 @@ import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth';
 import LogoutButton from './LogoutButton';
 
-const navItems = [
-  { href: '/dashboard', label: 'Overview' },
-  { href: '/dashboard/vehicles', label: 'Vehicles' },
-  { href: '/dashboard/guides', label: 'Guides' },
-  { href: '/dashboard/assistance', label: 'Assistance' },
-];
-
 export default async function DashboardLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   const user = await getSession();
   if (!user) redirect('/login');
+
+  const navItems = [
+    { href: '/dashboard', label: 'Overview' },
+    { href: '/dashboard/vehicles', label: 'Vehicles' },
+    { href: '/dashboard/guides', label: 'Guides' },
+    { href: '/dashboard/assistance', label: 'Assistance' },
+    ...(user.isOwner
+      ? [{ href: '/dashboard/admins', label: 'Admin Management' }]
+      : []),
+  ];
 
   return (
     <div className="flex min-h-screen">

@@ -16,6 +16,7 @@ export interface SessionUser {
   email: string | null;
   phone: string | null;
   role: 'DRIVER' | 'ADMIN';
+  isOwner: boolean;
 }
 
 export async function getToken(): Promise<string | undefined> {
