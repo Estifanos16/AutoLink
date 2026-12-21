@@ -12,10 +12,24 @@ import {
   guideStatusDocSchema,
   guideStatusSchema,
   guideUpdateSchema,
+  guideVehiclesDocSchema,
+  guideVehiclesSchema,
   guideWriteDocSchema,
   paginatedAdminGuidesResponse,
 } from '../schemas/guides.js';
 import { uuidSchema } from '../schemas/vehicles.js';
+
+const guideVehicleSelect = {
+  select: {
+    model: {
+      select: {
+        id: true,
+        name: true,
+        brand: { select: { id: true, name: true } },
+      },
+    },
+  },
+} as const;
 
 const guideSelect = {
   id: true,
@@ -29,7 +43,13 @@ const guideSelect = {
   authorId: true,
   createdAt: true,
   updatedAt: true,
+  vehicles: guideVehicleSelect,
 } as const;
+
+const toGuideDto = <T extends { vehicles: { model: unknown }[] }>(guide: T) => ({
+  ...guide,
+  vehicles: guide.vehicles.map((v) => v.model),
+});
 
 function slugify(text: string): string {
   return text
@@ -76,12 +96,13 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, search, category, isPublished } =
+      const { page, pageSize, search, category, isPublished, modelId } =
         adminGuideListQuerySchema.parse(request.query);
 
       const where = {
         ...(category ? { category } : {}),
         ...(isPublished !== undefined ? { isPublished } : {}),
+        ...(modelId ? { vehicles: { some: { modelId } } } : {}),
         ...(search
           ? {
               OR: [
@@ -103,7 +124,10 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
         prisma.guide.count({ where }),
       ]);
 
-      return { data, pagination: paginationMeta(page, pageSize, total) };
+      return {
+        data: data.map(toGuideDto),
+        pagination: paginationMeta(page, pageSize, total),
+      };
     },
   });
 
@@ -136,7 +160,7 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       if (!guide) {
         return sendError(reply, 404, 'Not Found', 'Guide not found');
       }
-      return guide;
+      return toGuideDto(guide);
     },
   });
 
@@ -174,7 +198,7 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
           },
           select: guideSelect,
         });
-        return reply.code(201).send(guide);
+        return reply.code(201).send(toGuideDto(guide));
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A guide with this slug already exists');
@@ -217,7 +241,7 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       }
 
       try {
-        return await prisma.guide.update({
+        const updated = await prisma.guide.update({
           where: { id },
           data: {
             ...(input.title !== undefined ? { title: input.title } : {}),
@@ -228,6 +252,7 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
           },
           select: guideSelect,
         });
+        return toGuideDto(updated);
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A guide with this slug already exists');
@@ -270,7 +295,7 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
         return sendError(reply, 404, 'Not Found', 'Guide not found');
       }
 
-      return prisma.guide.update({
+      const updated = await prisma.guide.update({
         where: { id },
         data: {
           isPublished,
@@ -278,6 +303,68 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
         },
         select: guideSelect,
       });
+      return toGuideDto(updated);
+    },
+  });
+
+  app.put('/:id/vehicles', {
+    schema: {
+      tags: ['Admin - Guides'],
+      summary: 'Replace vehicle links on a guide (admin)',
+      description:
+        'Sets the full list of vehicle models this guide applies to. Pass an empty array to unlink all vehicles.',
+      security: [{ bearerAuth: [] }],
+      params: {
+        type: 'object',
+        properties: { id: { type: 'string', format: 'uuid' } },
+        required: ['id'],
+      },
+      body: jsonSchema(guideVehiclesDocSchema),
+      response: {
+        200: guideJsonSchema,
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+        404: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const id = uuidSchema.parse((request.params as { id: string }).id);
+      const { modelIds } = guideVehiclesSchema.parse(request.body);
+
+      const guide = await prisma.guide.findUnique({
+        where: { id },
+        select: { id: true },
+      });
+      if (!guide) {
+        return sendError(reply, 404, 'Not Found', 'Guide not found');
+      }
+
+      const uniqueIds = [...new Set(modelIds)];
+      if (uniqueIds.length) {
+        const models = await prisma.vehicleModel.findMany({
+          where: { id: { in: uniqueIds } },
+          select: { id: true },
+        });
+        if (models.length !== uniqueIds.length) {
+          return sendError(reply, 404, 'Not Found', 'One or more vehicle models not found');
+        }
+      }
+
+      await prisma.$transaction(async (tx) => {
+        await tx.guideVehicle.deleteMany({ where: { guideId: id } });
+        if (uniqueIds.length) {
+          await tx.guideVehicle.createMany({
+            data: uniqueIds.map((modelId) => ({ guideId: id, modelId })),
+          });
+        }
+      });
+
+      const updated = await prisma.guide.findUniqueOrThrow({
+        where: { id },
+        select: guideSelect,
+      });
+      return toGuideDto(updated);
     },
   });
 

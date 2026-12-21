@@ -9,6 +9,7 @@ export const guideListQuerySchema = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   search: z.string().trim().min(1).max(100).optional(),
   category: z.string().trim().min(1).max(50).optional(),
+  modelId: z.uuid('Invalid model ID').optional(),
 });
 
 export const guideCreateSchema = z.object({
@@ -58,10 +59,15 @@ export const adminGuideListQuerySchema = z.object({
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  modelId: z.uuid('Invalid model ID').optional(),
 });
 
 export const guideStatusSchema = z.object({
   isPublished: z.boolean(),
+});
+
+export const guideVehiclesSchema = z.object({
+  modelIds: z.array(z.uuid('Invalid model ID')).max(100),
 });
 
 // Documentation-only schemas (plain types, no coercion/refinements).
@@ -70,6 +76,7 @@ export const guideListDocSchema = z.object({
   pageSize: z.string().optional().describe('Items per page, default 20, max 100'),
   search: z.string().optional().describe('Search guide title and content'),
   category: z.string().optional().describe('Filter by category'),
+  modelId: z.string().uuid().optional().describe('Filter by linked vehicle model ID'),
 });
 
 export const adminGuideListDocSchema = z.object({
@@ -81,6 +88,7 @@ export const adminGuideListDocSchema = z.object({
     .enum(['true', 'false'])
     .optional()
     .describe('Filter by publication status'),
+  modelId: z.string().uuid().optional().describe('Filter by linked vehicle model ID'),
 });
 
 export const guideWriteDocSchema = z.object({
@@ -98,6 +106,12 @@ export const guideStatusDocSchema = z.object({
   isPublished: z.boolean().describe('true to publish, false to unpublish'),
 });
 
+export const guideVehiclesDocSchema = z.object({
+  modelIds: z
+    .array(z.string().uuid())
+    .describe('Vehicle model UUIDs to link to the guide; replaces existing links'),
+});
+
 export const guideJsonSchema = {
   type: 'object',
   properties: {
@@ -110,6 +124,23 @@ export const guideJsonSchema = {
     isPublished: { type: 'boolean' },
     publishedAt: { type: ['string', 'null'], format: 'date-time' },
     authorId: { type: ['string', 'null'], format: 'uuid' },
+    vehicles: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', format: 'uuid' },
+          name: { type: 'string' },
+          brand: {
+            type: 'object',
+            properties: {
+              id: { type: 'string', format: 'uuid' },
+              name: { type: 'string' },
+            },
+          },
+        },
+      },
+    },
     createdAt: { type: 'string', format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
   },
@@ -123,6 +154,7 @@ export const guideJsonSchema = {
     'isPublished',
     'publishedAt',
     'authorId',
+    'vehicles',
     'createdAt',
     'updatedAt',
   ],

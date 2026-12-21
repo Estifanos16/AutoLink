@@ -16,6 +16,10 @@ import { assistanceRoutes } from './routes/assistance.js';
 import { adminAssistanceRoutes } from './routes/admin-assistance.js';
 import { adminStatsRoutes } from './routes/admin-stats.js';
 import { adminUsersRoutes } from './routes/admin-users.js';
+import { knowledgeRoutes } from './routes/knowledge.js';
+import { adminVehicleDataRoutes } from './routes/admin-vehicle-data.js';
+import { adminKnowledgeRoutes } from './routes/admin-knowledge.js';
+import { adminImportRoutes } from './routes/admin-imports.js';
 
 export async function buildApp(): Promise<FastifyInstance> {
   const app = Fastify({
@@ -56,6 +60,10 @@ export async function buildApp(): Promise<FastifyInstance> {
   });
   await app.register(adminStatsRoutes, { prefix: '/api/v1/admin' });
   await app.register(adminUsersRoutes, { prefix: '/api/v1/admin' });
+  await app.register(knowledgeRoutes, { prefix: '/api/v1' });
+  await app.register(adminVehicleDataRoutes, { prefix: '/api/v1/admin' });
+  await app.register(adminKnowledgeRoutes, { prefix: '/api/v1/admin/knowledge' });
+  await app.register(adminImportRoutes, { prefix: '/api/v1/admin/imports' });
 
   return app;
 }
