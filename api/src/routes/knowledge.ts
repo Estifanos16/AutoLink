@@ -332,7 +332,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
           ? {
               OR: [
                 { name: { contains: search, mode: 'insensitive' as const } },
+                { slug: { contains: search, mode: 'insensitive' as const } },
                 { description: { contains: search, mode: 'insensitive' as const } },
+                { category: { contains: search, mode: 'insensitive' as const } },
               ],
             }
           : {}),
@@ -351,6 +353,36 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         data: data.map((s) => toSystemDto(s)),
         pagination: paginationMeta(page, pageSize, total),
       };
+    },
+  });
+
+  app.get('/knowledge/systems/categories', {
+    schema: {
+      tags: ['Knowledge'],
+      summary: 'List vehicle system categories',
+      description: 'Returns the distinct, non-empty categories of active systems.',
+      security: [],
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+      },
+    },
+    handler: async () => {
+      const rows = await prisma.vehicleSystem.findMany({
+        where: { isActive: true, category: { not: null } },
+        select: { category: true },
+        distinct: ['category'],
+      });
+      const categories = rows
+        .map((r) => (r.category as string).trim())
+        .filter((c) => c.length > 0);
+      return { data: [...new Set(categories)].sort((a, b) => a.localeCompare(b)) };
     },
   });
 

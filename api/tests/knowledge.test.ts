@@ -1006,3 +1006,159 @@ describe('bulk system creation', () => {
     expect(del.statusCode).toBe(204);
   });
 });
+
+// ---------- System search, category filter & categories ----------
+
+describe('system search and categories', () => {
+  const alphaCat = `AlphaCat-${RUN}`;
+  const betaCat = `BetaCat-${RUN}`;
+
+  async function createSearchSystem(
+    name: string,
+    slug: string,
+    category: string,
+    description?: string,
+  ) {
+    const res = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems',
+      headers: auth(adminToken),
+      payload: { name, slug, category, description },
+    });
+    expect(res.statusCode).toBe(201);
+    return res.json();
+  }
+
+  it('searches systems by name, slug, description and category', async () => {
+    const descToken = `UniqueDescToken${RUN}`;
+    await createSearchSystem(
+      `Searchable Alpha ${RUN}`,
+      `searchable-alpha-${RUN}`,
+      alphaCat,
+      `Description containing ${descToken}`,
+    );
+    await createSearchSystem(
+      `Searchable Beta ${RUN}`,
+      `searchable-beta-${RUN}`,
+      betaCat,
+      'Unrelated description',
+    );
+
+    const byName = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=${encodeURIComponent(`Searchable Alpha ${RUN}`)}`,
+    });
+    expect(byName.statusCode).toBe(200);
+    const nameSlugs = byName.json().data.map((s: { slug: string }) => s.slug);
+    expect(nameSlugs).toContain(`searchable-alpha-${RUN}`);
+    expect(nameSlugs).not.toContain(`searchable-beta-${RUN}`);
+
+    const bySlug = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=searchable-beta-${RUN}`,
+    });
+    expect(
+      bySlug.json().data.some(
+        (s: { slug: string }) => s.slug === `searchable-beta-${RUN}`,
+      ),
+    ).toBe(true);
+
+    const byDescription = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=${descToken}`,
+    });
+    expect(
+      byDescription.json().data.some(
+        (s: { slug: string }) => s.slug === `searchable-alpha-${RUN}`,
+      ),
+    ).toBe(true);
+
+    const byCategory = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=${encodeURIComponent(alphaCat)}`,
+    });
+    expect(
+      byCategory.json().data.some(
+        (s: { slug: string }) => s.slug === `searchable-alpha-${RUN}`,
+      ),
+    ).toBe(true);
+  });
+
+  it('filters by category, combines with search and paginates', async () => {
+    const res = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=Searchable&category=${encodeURIComponent(betaCat)}`,
+    });
+    expect(res.statusCode).toBe(200);
+    const slugs = res.json().data.map((s: { slug: string }) => s.slug);
+    expect(slugs).toContain(`searchable-beta-${RUN}`);
+    expect(slugs).not.toContain(`searchable-alpha-${RUN}`);
+
+    const paged = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=Searchable&pageSize=1&page=1`,
+    });
+    expect(paged.statusCode).toBe(200);
+    const body = paged.json();
+    expect(body.data).toHaveLength(1);
+    expect(body.pagination.total).toBeGreaterThanOrEqual(2);
+    expect(body.pagination.totalPages).toBeGreaterThanOrEqual(2);
+  });
+
+  it('returns empty results for non-matching searches', async () => {
+    const res = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=zzz-no-such-system-${RUN}`,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toHaveLength(0);
+    expect(res.json().pagination.total).toBe(0);
+  });
+
+  it('excludes inactive systems from public results', async () => {
+    const sys = await createSearchSystem(
+      `InactiveSys ${RUN}`,
+      `inactive-${RUN}`,
+      alphaCat,
+    );
+    await inject({
+      method: 'PATCH',
+      url: `/api/v1/admin/knowledge/systems/${sys.id}`,
+      headers: auth(adminToken),
+      payload: { isActive: false },
+    });
+    const res = await inject({
+      method: 'GET',
+      url: `/api/v1/knowledge/systems?search=inactive-${RUN}`,
+    });
+    expect(res.json().data).toHaveLength(0);
+  });
+
+  it('lists public categories without auth and admin search covers description', async () => {
+    const cats = await inject({
+      method: 'GET',
+      url: '/api/v1/knowledge/systems/categories',
+    });
+    expect(cats.statusCode).toBe(200);
+    expect(cats.json().data).toContain(alphaCat);
+
+    const adminSearch = await inject({
+      method: 'GET',
+      url: `/api/v1/admin/knowledge/systems?search=${encodeURIComponent(`UniqueDescToken${RUN}`)}`,
+      headers: auth(adminToken),
+    });
+    expect(adminSearch.statusCode).toBe(200);
+    expect(
+      adminSearch.json().data.some(
+        (s: { slug: string }) => s.slug === `searchable-alpha-${RUN}`,
+      ),
+    ).toBe(true);
+
+    const driver = await inject({
+      method: 'GET',
+      url: '/api/v1/admin/knowledge/systems?search=x',
+      headers: auth(driverToken),
+    });
+    expect(driver.statusCode).toBe(403);
+  });
+});

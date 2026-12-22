@@ -118,6 +118,25 @@ export interface VehicleSystem {
   updatedAt: string;
 }
 
+export interface SystemComponent {
+  id: string;
+  systemId: string;
+  name: string;
+  description: string | null;
+  purpose: string | null;
+  location: string | null;
+  isActive: boolean;
+  system: { id: string; name: string };
+  procedureCount: number;
+  problemCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SystemDetail extends VehicleSystem {
+  components: SystemComponent[];
+}
+
 export interface MaintenanceProcedure {
   id: string;
   title: string;

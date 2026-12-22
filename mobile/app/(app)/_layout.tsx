@@ -6,6 +6,7 @@ import { COLORS } from '../../src/components/ui';
 const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: 'home',
   vehicles: 'car-sport',
+  systems: 'cog',
   guides: 'book',
   assistance: 'construct',
   profile: 'person',
@@ -34,6 +35,7 @@ export default function AppLayout() {
                 : (({
                     index: 'home-outline',
                     vehicles: 'car-sport-outline',
+                    systems: 'cog-outline',
                     guides: 'book-outline',
                     assistance: 'construct-outline',
                     profile: 'person-outline',
@@ -49,6 +51,7 @@ export default function AppLayout() {
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="vehicles" options={{ title: 'Vehicles' }} />
+      <Tabs.Screen name="systems" options={{ title: 'Systems' }} />
       <Tabs.Screen name="guides" options={{ title: 'Guides' }} />
       <Tabs.Screen name="assistance" options={{ title: 'Assistance' }} />
       <Tabs.Screen

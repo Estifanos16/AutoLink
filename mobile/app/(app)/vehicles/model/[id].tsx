@@ -1,7 +1,10 @@
-import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import {
+  ExpandableProcedure,
+  ProblemCard,
+} from '../../../../src/components/knowledge';
 import {
   Card,
   COLORS,
@@ -15,10 +18,8 @@ import { getModelOverview } from '../../../../src/features/vehicles/api';
 import { useAuth } from '../../../../src/lib/auth';
 import { useFetch } from '../../../../src/lib/useFetch';
 import type {
-  MaintenanceProcedure,
   MediaAsset,
   ModelOverview,
-  VehicleProblem,
 } from '../../../../src/lib/types';
 
 function yearRange(start: number | null, end: number | null) {
@@ -29,112 +30,6 @@ function yearRange(start: number | null, end: number | null) {
 function specLine(parts: (string | null | undefined)[]) {
   const filtered = parts.filter(Boolean);
   return filtered.length ? filtered.join(' · ') : null;
-}
-
-function SeverityBadge({ severity }: { severity: string | null }) {
-  if (!severity) return null;
-  const color =
-    severity === 'CRITICAL'
-      ? '#dc2626'
-      : severity === 'HIGH'
-        ? '#ea580c'
-        : severity === 'MEDIUM'
-          ? '#d97706'
-          : '#64748b';
-  return (
-    <View style={[styles.severityBadge, { backgroundColor: `${color}18` }]}>
-      <Text style={[styles.severityText, { color }]}>{severity}</Text>
-    </View>
-  );
-}
-
-function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
-      <View style={styles.listItemHeader}>
-        <View style={{ flex: 1 }}>
-          <Text style={styles.listItemTitle}>{item.title}</Text>
-          <Text style={styles.listItemMeta}>
-            {[
-              item.system?.name,
-              item.intervalKm ? `every ${item.intervalKm.toLocaleString()} km` : null,
-              item.intervalMonths ? `every ${item.intervalMonths} mo` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.muted} />
-      </View>
-      {open ? (
-        <View style={styles.expandedBody}>
-          {item.summary ? <Text style={styles.bodyText}>{item.summary}</Text> : null}
-          <Text style={styles.bodyText}>{item.content}</Text>
-          {item.safetyNotes ? (
-            <View style={styles.warningBox}>
-              <Ionicons name="warning-outline" size={14} color="#b45309" />
-              <Text style={styles.warningText}>{item.safetyNotes}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </Pressable>
-  );
-}
-
-function ProblemCard({ item }: { item: VehicleProblem }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
-      <View style={styles.listItemHeader}>
-        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-          <Text style={styles.listItemTitle}>{item.title}</Text>
-          <SeverityBadge severity={item.severity} />
-        </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.muted} />
-      </View>
-      {item.summary ? <Text style={styles.listItemMeta}>{item.summary}</Text> : null}
-      {open ? (
-        <View style={styles.expandedBody}>
-          {item.symptoms ? (
-            <>
-              <Text style={styles.subLabel}>Symptoms</Text>
-              <Text style={styles.bodyText}>{item.symptoms}</Text>
-            </>
-          ) : null}
-          {item.possibleCauses.length > 0 ? (
-            <>
-              <Text style={styles.subLabel}>Possible causes</Text>
-              {item.possibleCauses.map((c, i) => (
-                <Text key={i} style={styles.bulletText}>• {c}</Text>
-              ))}
-            </>
-          ) : null}
-          {item.diagnosticSteps.length > 0 ? (
-            <>
-              <Text style={styles.subLabel}>Diagnostics</Text>
-              {item.diagnosticSteps.map((s, i) => (
-                <Text key={i} style={styles.bulletText}>{i + 1}. {s}</Text>
-              ))}
-            </>
-          ) : null}
-          {item.repairGuidance ? (
-            <>
-              <Text style={styles.subLabel}>Repair guidance</Text>
-              <Text style={styles.bodyText}>{item.repairGuidance}</Text>
-            </>
-          ) : null}
-          {item.safetyWarnings.length > 0 ? (
-            <View style={styles.warningBox}>
-              <Ionicons name="warning-outline" size={14} color="#b45309" />
-              <Text style={styles.warningText}>{item.safetyWarnings.join(' ')}</Text>
-            </View>
-          ) : null}
-        </View>
-      ) : null}
-    </Pressable>
-  );
 }
 
 const MEDIA_ICONS: Record<MediaAsset['type'], keyof typeof Ionicons.glyphMap> = {
@@ -289,13 +184,23 @@ export default function ModelDetailScreen() {
                 <Text style={styles.sectionTitle}>Vehicle systems</Text>
                 <View style={styles.systemGrid}>
                   {state.data.systems.map((s) => (
-                    <View key={s.id} style={styles.systemChip}>
+                    <Pressable
+                      key={s.id}
+                      style={({ pressed }) => [
+                        styles.systemChip,
+                        pressed && styles.systemChipPressed,
+                      ]}
+                      onPress={() => router.push(`/systems/${s.id}`)}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Open ${s.name} system`}
+                    >
                       <Ionicons name="cog-outline" size={14} color={COLORS.primary} />
                       <Text style={styles.systemChipText}>
                         {s.name}
                         {s.componentCount ? ` (${s.componentCount})` : ''}
                       </Text>
-                    </View>
+                      <Ionicons name="chevron-forward" size={12} color={COLORS.muted} />
+                    </Pressable>
                   ))}
                 </View>
               </Card>
@@ -401,53 +306,6 @@ const styles = StyleSheet.create({
     color: COLORS.muted,
     marginTop: 2,
   },
-  expandedBody: {
-    marginTop: 8,
-    gap: 6,
-  },
-  bodyText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 20,
-  },
-  subLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginTop: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  bulletText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 20,
-    marginLeft: 4,
-  },
-  warningBox: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: '#fffbeb',
-    borderRadius: RADIUS.sm,
-    padding: 8,
-    marginTop: 4,
-  },
-  warningText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#92400e',
-    lineHeight: 18,
-  },
-  severityBadge: {
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  severityText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
   systemGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -461,10 +319,15 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.pill,
     paddingHorizontal: 10,
     paddingVertical: 6,
+    maxWidth: '100%',
   },
   systemChipText: {
+    flexShrink: 1,
     fontSize: 12,
     fontWeight: '700',
     color: COLORS.primary,
+  },
+  systemChipPressed: {
+    opacity: 0.7,
   },
 });
