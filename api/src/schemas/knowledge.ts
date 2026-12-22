@@ -102,6 +102,17 @@ export const systemListQuerySchema = paginationQuerySchema.extend({
   search: z.string().trim().min(1).max(100).optional(),
 });
 
+export const systemBulkCreateSchema = z.object({
+  systems: z
+    .array(
+      systemCreateSchema.extend({
+        category: z.string().trim().min(1).max(60),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
 // ---------- Components ----------
 
 export const componentCreateSchema = z.object({
@@ -634,6 +645,7 @@ export const guideVehiclesDocSchema = z.object({
 export type GenerationCreateInput = z.infer<typeof generationCreateSchema>;
 export type ConfigurationCreateInput = z.infer<typeof configurationCreateSchema>;
 export type SystemCreateInput = z.infer<typeof systemCreateSchema>;
+export type SystemBulkCreateInput = z.infer<typeof systemBulkCreateSchema>;
 export type ComponentCreateInput = z.infer<typeof componentCreateSchema>;
 export type ProcedureCreateInput = z.infer<typeof procedureCreateSchema>;
 export type ProblemCreateInput = z.infer<typeof problemCreateSchema>;

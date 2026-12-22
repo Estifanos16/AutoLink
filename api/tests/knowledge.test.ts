@@ -817,3 +817,192 @@ describe('bulk imports', () => {
     expect(res.statusCode).toBe(400);
   });
 });
+
+// ---------- Bulk system creation ----------
+
+describe('bulk system creation', () => {
+  it('creates multiple systems atomically with category and descriptions', async () => {
+    const suffix = `${RUN}-bulk`;
+    const res = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [
+          {
+            name: `Bulk Engine ${suffix}`,
+            slug: `bulk-engine-${suffix}`,
+            category: 'Powertrain',
+            description: 'Controls engine operation, including fuel and air.',
+          },
+          {
+            name: `Bulk Transmission ${suffix}`,
+            slug: `bulk-transmission-${suffix}`,
+            category: 'Powertrain',
+            description: 'Transfers power from the engine to the wheels.',
+          },
+          {
+            name: `Bulk Braking ${suffix}`,
+            slug: `bulk-braking-${suffix}`,
+            category: 'Powertrain',
+          },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const body = res.json();
+    expect(body.count).toBe(3);
+    expect(body.data).toHaveLength(3);
+    expect(body.data.map((s: { slug: string }) => s.slug)).toContain(
+      `bulk-engine-${suffix}`,
+    );
+    for (const s of body.data) {
+      expect(s.category).toBe('Powertrain');
+    }
+    const engine = body.data.find(
+      (s: { slug: string }) => s.slug === `bulk-engine-${suffix}`,
+    );
+    expect(engine.description).toBe(
+      'Controls engine operation, including fuel and air.',
+    );
+    const braking = body.data.find(
+      (s: { slug: string }) => s.slug === `bulk-braking-${suffix}`,
+    );
+    expect(braking.description).toBeNull();
+  });
+
+  it('rejects duplicate names or slugs inside the batch', async () => {
+    const dupName = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [
+          { name: `Dup ${RUN}`, slug: `dup-a-${RUN}`, category: 'Test' },
+          { name: `Dup ${RUN}`, slug: `dup-b-${RUN}`, category: 'Test' },
+        ],
+      },
+    });
+    expect(dupName.statusCode).toBe(400);
+
+    const dupSlug = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [
+          { name: `DupA ${RUN}`, slug: `dupslug-${RUN}`, category: 'Test' },
+          { name: `DupB ${RUN}`, slug: `dupslug-${RUN}`, category: 'Test' },
+        ],
+      },
+    });
+    expect(dupSlug.statusCode).toBe(400);
+  });
+
+  it('rejects conflicts with existing systems without writing anything', async () => {
+    const existingSlug = `exists-${RUN}`;
+    await createSystem(`ExistingSys-${RUN}`, existingSlug);
+
+    const res = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [
+          {
+            name: `ExistingSys-${RUN}`,
+            slug: `conflict-a-${RUN}`,
+            category: 'Test',
+          },
+          {
+            name: `ShouldNotPersist-${RUN}`,
+            slug: `conflict-b-${RUN}`,
+            category: 'Test',
+          },
+        ],
+      },
+    });
+    expect(res.statusCode).toBe(409);
+
+    // Atomic: the non-conflicting record must not have been created.
+    const leaked = await prisma.vehicleSystem.findUnique({
+      where: { slug: `conflict-b-${RUN}` },
+    });
+    expect(leaked).toBeNull();
+  });
+
+  it('validates slugs and requires a category', async () => {
+    const badSlug = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [
+          { name: `BadSlug ${RUN}`, slug: 'NOT VALID!', category: 'Test' },
+        ],
+      },
+    });
+    expect(badSlug.statusCode).toBe(400);
+
+    const noCategory = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: {
+        systems: [{ name: `NoCat ${RUN}`, slug: `nocat-${RUN}` }],
+      },
+    });
+    expect(noCategory.statusCode).toBe(400);
+
+    const empty = await inject({
+      method: 'POST',
+      url: '/api/v1/admin/knowledge/systems/bulk',
+      headers: auth(adminToken),
+      payload: { systems: [] },
+    });
+    expect(empty.statusCode).toBe(400);
+  });
+
+  it('lists distinct non-empty categories for admins only', async () => {
+    const res = await inject({
+      method: 'GET',
+      url: '/api/v1/admin/knowledge/systems/categories',
+      headers: auth(adminToken),
+    });
+    expect(res.statusCode).toBe(200);
+    const cats = res.json().data as string[];
+    expect(cats).toContain('Powertrain');
+    expect(cats).toContain('Test');
+    expect(cats.every((c) => c.trim().length > 0)).toBe(true);
+
+    const anon = await inject({
+      method: 'GET',
+      url: '/api/v1/admin/knowledge/systems/categories',
+    });
+    expect(anon.statusCode).toBe(401);
+    const driver = await inject({
+      method: 'GET',
+      url: '/api/v1/admin/knowledge/systems/categories',
+      headers: auth(driverToken),
+    });
+    expect(driver.statusCode).toBe(403);
+  });
+
+  it('single-record CRUD still works alongside bulk creation', async () => {
+    const sys = await createSystem(`SingleSys-${RUN}`, `single-${RUN}`);
+    const patch = await inject({
+      method: 'PATCH',
+      url: `/api/v1/admin/knowledge/systems/${sys.id}`,
+      headers: auth(adminToken),
+      payload: { isActive: false },
+    });
+    expect(patch.statusCode).toBe(200);
+    expect(patch.json().isActive).toBe(false);
+    const del = await inject({
+      method: 'DELETE',
+      url: `/api/v1/admin/knowledge/systems/${sys.id}`,
+      headers: auth(adminToken),
+    });
+    expect(del.statusCode).toBe(204);
+  });
+});

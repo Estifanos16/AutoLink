@@ -28,6 +28,7 @@ import {
   procedureCreateSchema,
   procedureJsonSchema,
   procedureUpdateSchema,
+  systemBulkCreateSchema,
   systemCreateSchema,
   systemDetailJsonSchema,
   systemJsonSchema,
@@ -223,6 +224,152 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           select: systemSelect,
         });
         return reply.code(201).send(toSystemDto(system));
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          return sendError(reply, 409, 'Conflict', 'A system with this name or slug already exists');
+        }
+        throw error;
+      }
+    },
+  });
+
+  app.get('/systems/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'List distinct system categories (admin)',
+      description: 'Returns the distinct, non-empty categories used by existing systems.',
+      security: [{ bearerAuth: [] }],
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: { type: 'string' } },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async () => {
+      const rows = await prisma.vehicleSystem.findMany({
+        where: { category: { not: null } },
+        select: { category: true },
+        distinct: ['category'],
+        orderBy: { category: 'asc' },
+      });
+      const categories = rows
+        .map((r) => r.category as string)
+        .map((c) => c.trim())
+        .filter((c) => c.length > 0);
+      return { data: [...new Set(categories)].sort((a, b) => a.localeCompare(b)) };
+    },
+  });
+
+  app.post('/systems/bulk', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'Bulk create vehicle systems (admin)',
+      description:
+        'Creates multiple systems atomically. The whole batch is rejected if any record is invalid or conflicts with an existing name or slug.',
+      security: [{ bearerAuth: [] }],
+      body: doc({
+        systems: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 100,
+          items: {
+            type: 'object',
+            properties: {
+              name: { type: 'string' },
+              slug: { type: 'string', description: 'Lowercase kebab-case' },
+              description: { type: 'string' },
+              category: { type: 'string' },
+            },
+            required: ['name', 'slug', 'category'],
+          },
+        },
+      }),
+      response: {
+        201: {
+          type: 'object',
+          properties: {
+            data: { type: 'array', items: jsonSchema(systemJsonSchema) },
+            count: { type: 'integer' },
+          },
+          required: ['data', 'count'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+        409: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const { systems } = systemBulkCreateSchema.parse(request.body);
+
+      const seenNames = new Set<string>();
+      const seenSlugs = new Set<string>();
+      for (const s of systems) {
+        if (seenNames.has(s.name)) {
+          return sendError(reply, 400, 'Bad Request', `Duplicate system name in batch: "${s.name}"`);
+        }
+        if (seenSlugs.has(s.slug)) {
+          return sendError(reply, 400, 'Bad Request', `Duplicate system slug in batch: "${s.slug}"`);
+        }
+        seenNames.add(s.name);
+        seenSlugs.add(s.slug);
+      }
+
+      const existing = await prisma.vehicleSystem.findMany({
+        where: {
+          OR: [
+            { name: { in: systems.map((s) => s.name) } },
+            { slug: { in: systems.map((s) => s.slug) } },
+          ],
+        },
+        select: { name: true, slug: true },
+      });
+      if (existing.length > 0) {
+        const conflicts = existing
+          .map((e) => `"${e.name}" (${e.slug})`)
+          .join(', ');
+        return sendError(
+          reply,
+          409,
+          'Conflict',
+          `A system with this name or slug already exists: ${conflicts}`,
+        );
+      }
+
+      try {
+        const createdIds = await prisma.$transaction(async (tx) => {
+          const ids: string[] = [];
+          for (const s of systems) {
+            const row = await tx.vehicleSystem.create({
+              data: {
+                name: s.name,
+                slug: s.slug,
+                description: s.description,
+                category: s.category,
+              },
+              select: { id: true },
+            });
+            ids.push(row.id);
+          }
+          return ids;
+        });
+
+        const created = await prisma.vehicleSystem.findMany({
+          where: { id: { in: createdIds } },
+          select: systemSelect,
+          orderBy: { name: 'asc' },
+        });
+        return reply.code(201).send({
+          data: created.map((s) => toSystemDto(s)),
+          count: created.length,
+        });
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A system with this name or slug already exists');
