@@ -61,6 +61,18 @@ export function visibleNavGroups(isOwner: boolean): NavGroup[] {
   })).filter((group) => group.items.length > 0);
 }
 
+/**
+ * A nav group is expanded unless the user collapsed it — except the group
+ * containing the active page, which always stays expanded.
+ */
+export function isGroupExpanded(
+  closedGroups: ReadonlySet<string>,
+  groupLabel: string,
+  containsActiveItem: boolean,
+): boolean {
+  return containsActiveItem || !closedGroups.has(groupLabel);
+}
+
 const ROUTE_TITLES: { href: string; title: string; group: string }[] = NAV_GROUPS.flatMap(
   (group) =>
     group.items.map((item) => ({ href: item.href, title: item.label, group: group.label })),

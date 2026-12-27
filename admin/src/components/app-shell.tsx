@@ -4,12 +4,12 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { SessionUser } from '@/lib/auth';
-import { visibleNavGroups, pageTitleFor, type IconName } from '@/lib/nav';
+import { visibleNavGroups, pageTitleFor, isGroupExpanded, type IconName } from '@/lib/nav';
 import { THEME_STORAGE_KEY, type Theme } from '@/lib/theme';
 
 /* ---------- Icons (inline SVG, stroke style) ---------- */
 
-const ICON_PATHS: Record<IconName | 'menu' | 'close' | 'sun' | 'moon' | 'chevronLeft' | 'chevronRight' | 'logout', string[]> = {
+const ICON_PATHS: Record<IconName | 'menu' | 'close' | 'sun' | 'moon' | 'chevronLeft' | 'chevronRight' | 'chevronDown' | 'logout', string[]> = {
   dashboard: [
     'M3 3h7v9H3z',
     'M14 3h7v5h-7z',
@@ -65,6 +65,7 @@ const ICON_PATHS: Record<IconName | 'menu' | 'close' | 'sun' | 'moon' | 'chevron
   moon: ['M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z'],
   chevronLeft: ['m15 18-6-6 6-6'],
   chevronRight: ['m9 18 6-6-6-6'],
+  chevronDown: ['m6 9 6 6 6-6'],
   logout: [
     'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4',
     'M16 17l5-5-5-5',
@@ -243,6 +244,7 @@ export default function AppShell({
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
   const groups = visibleNavGroups(user.isOwner);
   const { title, group } = pageTitleFor(pathname);
 
@@ -280,6 +282,15 @@ export default function AppShell({
     });
   }
 
+  function toggleGroup(label: string) {
+    setClosedGroups((prev) => {
+      const next = new Set(prev);
+      if (next.has(label)) next.delete(label);
+      else next.add(label);
+      return next;
+    });
+  }
+
   function isActive(href: string) {
     return href === '/dashboard'
       ? pathname === '/dashboard'
@@ -300,47 +311,65 @@ export default function AppShell({
         </button>
       </div>
 
-      <nav
-        aria-label="Primary"
-        className="flex-1 space-y-5 overflow-y-auto px-3 py-4"
-      >
-        {groups.map((g) => (
-          <div key={g.label}>
-            <p
-              className={`mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 ${
-                collapsed ? 'md:hidden' : ''
-              }`}
+      <nav aria-label="Primary" className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
+        {groups.map((g, gi) => {
+          const containsActive = g.items.some((item) => isActive(item.href));
+          const open = collapsed || isGroupExpanded(closedGroups, g.label, containsActive);
+          return (
+            <div
+              key={g.label}
+              className={gi > 0 ? 'mt-5 border-t border-slate-200/70 pt-4' : ''}
             >
-              {g.label}
-            </p>
-            <ul className="space-y-0.5">
-              {g.items.map((item) => {
-                const active = isActive(item.href);
-                return (
-                  <li key={item.href}>
-                    <Link
-                      href={item.href}
-                      title={collapsed ? item.label : undefined}
-                      onClick={() => setMobileOpen(false)}
-                      aria-current={active ? 'page' : undefined}
-                      className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                        active
-                          ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400'
-                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                      }`}
-                    >
-                      <Icon
-                        name={item.icon}
-                        className={`h-5 w-5 shrink-0 ${active ? 'text-brand-500' : 'text-slate-400'}`}
-                      />
-                      <span className={collapsed ? 'md:hidden' : undefined}>{item.label}</span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
+              <button
+                type="button"
+                onClick={() => toggleGroup(g.label)}
+                aria-expanded={open}
+                className={`group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${
+                  collapsed ? 'md:hidden' : ''
+                }`}
+              >
+                <span className="h-3.5 w-1 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
+                <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 transition-colors group-hover/head:text-slate-700">
+                  {g.label}
+                </span>
+                <Icon
+                  name="chevronDown"
+                  className={`h-3.5 w-3.5 shrink-0 text-slate-400 transition-transform ${
+                    open ? '' : '-rotate-90'
+                  }`}
+                />
+              </button>
+              {open && (
+                <ul className="mt-1 space-y-0.5">
+                  {g.items.map((item) => {
+                    const active = isActive(item.href);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          title={collapsed ? item.label : undefined}
+                          onClick={() => setMobileOpen(false)}
+                          aria-current={active ? 'page' : undefined}
+                          className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                            active
+                              ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                          }`}
+                        >
+                          <Icon
+                            name={item.icon}
+                            className={`h-5 w-5 shrink-0 ${active ? 'text-brand-500' : 'text-slate-400'}`}
+                          />
+                          <span className={collapsed ? 'md:hidden' : undefined}>{item.label}</span>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          );
+        })}
       </nav>
 
       <div className="border-t border-slate-200 p-3">

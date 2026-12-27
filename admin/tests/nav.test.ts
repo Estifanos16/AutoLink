@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { NAV_GROUPS, visibleNavGroups, pageTitleFor } from '../src/lib/nav.ts';
+import { NAV_GROUPS, visibleNavGroups, pageTitleFor, isGroupExpanded } from '../src/lib/nav.ts';
 
 test('navigation groups only contain implemented routes', () => {
   for (const group of NAV_GROUPS) {
@@ -45,4 +45,11 @@ test('pageTitleFor uses longest prefix match', () => {
 
 test('pageTitleFor falls back for unknown paths', () => {
   assert.deepEqual(pageTitleFor('/nonexistent'), { title: 'Dashboard', group: null });
+});
+
+test('isGroupExpanded keeps the active group open', () => {
+  const closed = new Set(['Main', 'Administration']);
+  assert.equal(isGroupExpanded(closed, 'Main', true), true);
+  assert.equal(isGroupExpanded(closed, 'Administration', false), false);
+  assert.equal(isGroupExpanded(new Set(), 'Main', false), true);
 });
