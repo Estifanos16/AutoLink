@@ -73,7 +73,7 @@ export default function VehiclesPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-slate-900">Vehicle Catalog</h1>
+      <p className="text-sm text-slate-500">Manage vehicle brands and models.</p>
 
       <div className="mt-4 flex gap-2">
         {(['brands', 'models'] as const).map((t) => (
@@ -81,7 +81,7 @@ export default function VehiclesPage() {
             key={t}
             onClick={() => setTab(t)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 shadow-sm'
+              tab === t ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
             }`}
           >
             {t === 'brands' ? 'Brands' : 'Models'}
@@ -95,7 +95,7 @@ export default function VehiclesPage() {
       {tab === 'brands' && (
         <section className="mt-6">
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
               e.preventDefault();
               void run(
@@ -109,15 +109,15 @@ export default function VehiclesPage() {
               onChange={(e) => setBrandName(e.target.value)}
               placeholder="New brand name"
               required
-              className="w-64 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-64"
             />
-            <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            <button className="w-full rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600 sm:w-auto">
               Add brand
             </button>
           </form>
 
-          <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <div className="mt-4 overflow-x-auto card shadow-sm">
+            <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Name</th>
@@ -189,7 +189,7 @@ export default function VehiclesPage() {
             <select
               value={modelBrandId}
               onChange={(e) => setModelBrandId(e.target.value)}
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-auto"
               required
             >
               {brands.map((b) => (
@@ -203,15 +203,15 @@ export default function VehiclesPage() {
               onChange={(e) => setModelName(e.target.value)}
               placeholder="New model name"
               required
-              className="w-56 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-56"
             />
-            <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+            <button className="w-full rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600 sm:w-auto">
               Add model
             </button>
           </form>
 
-          <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <div className="mt-4 overflow-x-auto card shadow-sm">
+            <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Model</th>

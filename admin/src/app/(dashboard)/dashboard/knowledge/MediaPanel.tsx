@@ -57,7 +57,7 @@ export default function MediaPanel() {
   return (
     <section>
       <form
-        className="space-y-3 rounded-xl bg-white p-5 shadow-sm"
+        className="space-y-3 card p-5 shadow-sm"
         onSubmit={(e) => {
           e.preventDefault();
           void run(
@@ -122,8 +122,8 @@ export default function MediaPanel() {
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-4 rounded-lg bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <div className="mt-4 overflow-x-auto card shadow-sm">
+        <table className="w-full min-w-[640px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Type</th>

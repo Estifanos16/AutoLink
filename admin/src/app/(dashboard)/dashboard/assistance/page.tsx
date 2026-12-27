@@ -81,7 +81,7 @@ export default function AssistancePage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-slate-900">Assistance Requests</h1>
+      <p className="text-sm text-slate-500">Driver assistance requests and their status.</p>
 
       <div className="mt-4">
         <select
@@ -104,8 +104,8 @@ export default function AssistancePage() {
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-4 rounded-lg bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <div className="mt-4 overflow-x-auto card shadow-sm">
+        <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Driver</th>

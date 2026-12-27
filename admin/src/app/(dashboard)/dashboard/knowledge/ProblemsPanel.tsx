@@ -92,7 +92,7 @@ export default function ProblemsPanel() {
   return (
     <section>
       <form
-        className="space-y-3 rounded-xl bg-white p-5 shadow-sm"
+        className="space-y-3 card p-5 shadow-sm"
         onSubmit={(e) => {
           e.preventDefault();
           void run(
@@ -182,7 +182,7 @@ export default function ProblemsPanel() {
 
       <div className="mt-4 space-y-3">
         {problems.map((p) => (
-          <div key={p.id} className="rounded-xl bg-white p-4 shadow-sm">
+          <div key={p.id} className="card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <p className="font-medium text-slate-900">{p.title}</p>
@@ -223,7 +223,7 @@ export default function ProblemsPanel() {
           </div>
         ))}
         {problems.length === 0 && (
-          <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500 shadow-sm">No problems yet.</p>
+          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">No problems yet.</p>
         )}
       </div>
     </section>

@@ -75,7 +75,7 @@ export default function ProceduresPanel() {
   return (
     <section>
       <form
-        className="space-y-3 rounded-xl bg-white p-5 shadow-sm"
+        className="space-y-3 card p-5 shadow-sm"
         onSubmit={(e) => {
           e.preventDefault();
           void run(
@@ -157,7 +157,7 @@ export default function ProceduresPanel() {
 
       <div className="mt-4 space-y-3">
         {procedures.map((p) => (
-          <div key={p.id} className="rounded-xl bg-white p-4 shadow-sm">
+          <div key={p.id} className="card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="font-medium text-slate-900">{p.title}</p>
@@ -199,7 +199,7 @@ export default function ProceduresPanel() {
           </div>
         ))}
         {procedures.length === 0 && (
-          <p className="rounded-xl bg-white p-6 text-center text-sm text-slate-500 shadow-sm">No procedures yet.</p>
+          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">No procedures yet.</p>
         )}
       </div>
     </section>

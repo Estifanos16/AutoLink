@@ -8,7 +8,7 @@ export default async function AdminsPage() {
 
   if (!user?.isOwner) {
     return (
-      <div className="rounded-xl bg-white p-6 shadow-sm">
+      <div className="card p-6 shadow-sm">
         <h1 className="text-2xl font-bold text-slate-900">Admin Management</h1>
         <p className="mt-3 text-sm text-slate-600">
           This section is only available to the platform owner.

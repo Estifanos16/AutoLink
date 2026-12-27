@@ -120,17 +120,17 @@ export default function GuidesPage() {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-slate-900">Guides</h1>
+        <span className="text-sm text-slate-500">Maintenance guides for drivers.</span>
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600"
         >
           {showForm ? 'Close form' : 'New guide'}
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={createGuide} className="mt-4 space-y-3 rounded-xl bg-white p-5 shadow-sm">
+        <form onSubmit={createGuide} className="mt-4 space-y-3 card p-5 shadow-sm">
           <div className="grid gap-3 md:grid-cols-2">
             <input
               value={title}
@@ -161,7 +161,7 @@ export default function GuidesPage() {
             rows={6}
             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
           />
-          <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+          <button className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600">
             Create guide
           </button>
         </form>
@@ -194,8 +194,8 @@ export default function GuidesPage() {
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-4 rounded-lg bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <div className="mt-4 overflow-x-auto card shadow-sm">
+        <table className="w-full min-w-[640px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Title</th>
@@ -283,7 +283,7 @@ export default function GuidesPage() {
                         onChange={(e) =>
                           setLinkSelection(Array.from(e.target.selectedOptions).map((o) => o.value))
                         }
-                        className="h-28 w-96 rounded-lg border border-slate-300 px-2 py-1 text-xs"
+                        className="h-28 w-full rounded-lg border border-slate-300 px-2 py-1 text-xs sm:w-96"
                       >
                         {models.map((m) => (
                           <option key={m.id} value={m.id}>
@@ -303,7 +303,7 @@ export default function GuidesPage() {
                               'Vehicle links updated',
                             ).then(() => setLinkingId(null))
                           }
-                          className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
+                          className="rounded-lg bg-brand-500 px-3 py-1 text-xs font-semibold text-ink hover:bg-brand-600"
                         >
                           Save links
                         </button>

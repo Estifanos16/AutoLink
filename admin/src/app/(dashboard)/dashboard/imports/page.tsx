@@ -122,12 +122,12 @@ export default function ImportsPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold text-slate-900">Imports & Datasets</h1>
+      <p className="text-sm text-slate-500">Bulk import datasets and review import history.</p>
 
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-4 rounded-lg bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</p>}
 
-      <section className="mt-6 rounded-xl bg-white p-5 shadow-sm">
+      <section className="mt-6 card p-5 shadow-sm">
         <h2 className="text-lg font-semibold text-slate-900">Run import</h2>
         <form onSubmit={submitImport} className="mt-4 space-y-3">
           <div className="grid gap-3 md:grid-cols-3">
@@ -197,8 +197,8 @@ export default function ImportsPage() {
 
       <section className="mt-8">
         <h2 className="text-lg font-semibold text-slate-900">Import history</h2>
-        <div className="mt-3 overflow-hidden rounded-xl bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <div className="mt-3 overflow-x-auto card shadow-sm">
+          <table className="w-full min-w-[640px] divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Date</th>
@@ -290,8 +290,8 @@ export default function ImportsPage() {
           <input value={srcUrl} onChange={(e) => setSrcUrl(e.target.value)} placeholder="URL" className={`${inputCls} w-64`} />
           <button className={btnCls}>Add source</button>
         </form>
-        <div className="mt-3 overflow-hidden rounded-xl bg-white shadow-sm">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
+        <div className="mt-3 overflow-x-auto card shadow-sm">
+          <table className="w-full min-w-[640px] divide-y divide-slate-200 text-sm">
             <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
               <tr>
                 <th className="px-4 py-3">Name</th>

@@ -125,17 +125,17 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-slate-900">Admin Management</h1>
+        <span className="text-sm text-slate-500">Administrator accounts and ownership.</span>
         <button
           onClick={() => setShowForm((v) => !v)}
-          className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700"
+          className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600"
         >
           {showForm ? 'Close form' : 'New admin'}
         </button>
       </div>
 
       {showForm && (
-        <form onSubmit={createAdmin} className="mt-4 space-y-3 rounded-xl bg-white p-5 shadow-sm">
+        <form onSubmit={createAdmin} className="mt-4 space-y-3 card p-5 shadow-sm">
           <div className="grid gap-3 md:grid-cols-2">
             <input
               value={name}
@@ -171,7 +171,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
-          <button className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700">
+          <button className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600">
             Create admin
           </button>
         </form>
@@ -180,8 +180,8 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
       {error && <p className="mt-4 rounded-lg bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
       {notice && <p className="mt-4 rounded-lg bg-green-50 px-4 py-2 text-sm text-green-700">{notice}</p>}
 
-      <div className="mt-4 overflow-hidden rounded-xl bg-white shadow-sm">
-        <table className="min-w-full divide-y divide-slate-200 text-sm">
+      <div className="mt-4 overflow-x-auto card shadow-sm">
+        <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
               <th className="px-4 py-3">Name</th>
@@ -242,7 +242,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
         </table>
       </div>
 
-      <div className="mt-6 rounded-xl bg-white p-5 shadow-sm">
+      <div className="mt-6 card p-5 shadow-sm">
         <button
           onClick={() => setShowTransfer((v) => !v)}
           className="text-sm font-semibold text-slate-700 hover:text-slate-900"

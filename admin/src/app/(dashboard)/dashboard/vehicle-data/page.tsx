@@ -89,7 +89,7 @@ export default function VehicleDataPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-bold text-slate-900">Vehicle Data</h1>
+        <p className="text-sm text-slate-500">Generations and technical configurations.</p>
         <select
           value={modelFilter}
           onChange={(e) => setModelFilter(e.target.value)}
@@ -110,7 +110,7 @@ export default function VehicleDataPage() {
             key={t}
             onClick={() => setTab(t)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 shadow-sm'
+              tab === t ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
             }`}
           >
             {t === 'generations' ? 'Generations' : 'Configurations'}
@@ -162,8 +162,8 @@ export default function VehicleDataPage() {
             <button className={btnCls}>Add generation</button>
           </form>
 
-          <div className="mt-4 overflow-x-auto rounded-xl bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <div className="mt-4 overflow-x-auto card shadow-sm">
+            <table className="w-full min-w-[720px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Name</th>
@@ -290,8 +290,8 @@ export default function VehicleDataPage() {
             <button className={btnCls}>Add configuration</button>
           </form>
 
-          <div className="mt-4 overflow-x-auto rounded-xl bg-white shadow-sm">
-            <table className="min-w-full divide-y divide-slate-200 text-sm">
+          <div className="mt-4 overflow-x-auto card shadow-sm">
+            <table className="w-full min-w-[720px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
                   <th className="px-4 py-3">Name</th>

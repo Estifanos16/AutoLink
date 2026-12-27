@@ -34,7 +34,7 @@ function FieldErrors({ errors }: { errors: BulkValidationError[] }) {
 
 const viewBtnCls = (active: boolean) =>
   `rounded-lg px-4 py-2 text-sm font-medium ${
-    active ? 'bg-blue-600 text-white' : 'bg-white text-slate-700 shadow-sm'
+    active ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
   }`;
 
 export default function SystemsPanel() {
@@ -221,7 +221,7 @@ export default function SystemsPanel() {
       </div>
 
       {view === 'add' ? (
-        <div className="mt-4 rounded-xl bg-white p-4 shadow-sm">
+        <div className="mt-4 card p-4 shadow-sm">
           <h2 className="text-sm font-semibold text-slate-900">Bulk create systems</h2>
           <p className="mt-1 text-xs text-slate-500">
             Enter multiple records at once. Separate names, slugs and descriptions with{' '}
@@ -262,7 +262,7 @@ export default function SystemsPanel() {
                 <button
                   type="button"
                   onClick={regenerateSlugs}
-                  className="text-xs font-medium text-blue-600 hover:text-blue-700"
+                  className="text-xs font-medium text-brand-600 hover:text-brand-700"
                 >
                   Regenerate slugs
                 </button>
@@ -333,7 +333,7 @@ export default function SystemsPanel() {
                 Preview — {drafts.length} record{drafts.length === 1 ? '' : 's'} will be created
               </p>
               <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200">
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
                   <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                     <tr>
                       <th className="px-3 py-2">Name</th>
@@ -381,7 +381,7 @@ export default function SystemsPanel() {
           </div>
         </div>
       ) : (
-        <div className="mt-4 rounded-xl bg-white p-4 shadow-sm">
+        <div className="mt-4 card p-4 shadow-sm">
           <div className="flex flex-wrap items-center gap-2">
             <div className="relative min-w-[200px] flex-1">
               <input
