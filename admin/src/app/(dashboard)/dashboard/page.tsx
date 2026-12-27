@@ -78,14 +78,14 @@ function Card({
   iconCls: string;
 }) {
   return (
-    <div className="card flex items-start gap-4 p-5">
+    <div className="card flex h-full items-start gap-4 p-5">
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconCls}`}>
         <StatIcon name={icon} className="h-5 w-5" />
       </span>
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-500">{label}</p>
         <p className="mt-1 text-2xl font-bold text-slate-900 sm:text-3xl">{value}</p>
-        {hint && <p className="mt-1 text-xs text-slate-400">{hint}</p>}
+        {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
       </div>
     </div>
   );
@@ -152,7 +152,7 @@ export default async function OverviewPage() {
               <Link
                 key={a.href}
                 href={a.href}
-                className="card flex items-center gap-3 p-4 transition-colors hover:border-brand-500/50"
+                className="card flex h-full items-center gap-3 p-4 transition-colors hover:border-brand-500/50"
               >
                 <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${a.cls}`}>
                   <StatIcon name={a.icon} className="h-5 w-5" />
