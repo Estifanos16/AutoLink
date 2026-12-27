@@ -2,6 +2,148 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * AutoLink design tokens.
+ *
+ * Utility colors that map to CSS variables let a single class work in both
+ * themes: `slate-*` covers text/borders/subtle fills (low shades are dark
+ * surfaces in dark mode, high shades are light text), and the status colors
+ * switch between light pastels and deep tinted backgrounds.
+ */
+:root {
+  --page-bg: 248 250 252; /* soft white  */
+  --surface: 255 255 255; /* cards, panels */
+  --sidebar-bg: 255 255 255;
+
+  --slate-50: 248 250 252;
+  --slate-100: 241 245 249;
+  --slate-200: 226 232 240;
+  --slate-300: 203 213 225;
+  --slate-400: 148 163 184;
+  --slate-500: 100 116 139;
+  --slate-600: 71 85 105;
+  --slate-700: 51 65 85;
+  --slate-800: 30 41 59;
+  --slate-900: 15 23 42;
+  --slate-950: 2 6 23;
+
+  --green-50: 240 253 244;
+  --green-100: 220 252 231;
+  --green-200: 187 247 208;
+  --green-700: 21 128 61;
+
+  --red-50: 254 242 242;
+  --red-100: 254 226 226;
+  --red-200: 254 202 202;
+  --red-500: 239 68 68;
+  --red-600: 220 38 38;
+  --red-700: 185 28 28;
+
+  --amber-50: 255 251 235;
+  --amber-100: 254 243 199;
+  --amber-200: 253 230 138;
+  --amber-600: 217 119 6;
+  --amber-700: 180 83 9;
+  --amber-800: 146 64 14;
+
+  --orange-100: 255 237 213;
+  --orange-700: 194 65 12;
+
+  --blue-100: 219 234 254;
+  --blue-500: 59 130 246;
+  --blue-600: 37 99 235;
+  --blue-700: 29 78 216;
+
+  --purple-100: 243 232 255;
+  --purple-700: 126 34 206;
+}
+
+.dark {
+  --page-bg: 2 6 23; /* midnight navy  */
+  --surface: 30 41 59; /* slate cards    */
+  --sidebar-bg: 15 23 42;
+
+  --slate-50: 2 6 23;
+  --slate-100: 39 52 74;
+  --slate-200: 51 65 85;
+  --slate-300: 71 85 105;
+  --slate-400: 129 144 168;
+  --slate-500: 148 163 184;
+  --slate-600: 203 213 225;
+  --slate-700: 226 232 240;
+  --slate-800: 241 245 249;
+  --slate-900: 248 250 252;
+  --slate-950: 255 255 255;
+
+  --green-50: 5 46 22;
+  --green-100: 20 83 45;
+  --green-200: 22 101 52;
+  --green-700: 110 231 183;
+
+  --red-50: 69 10 10;
+  --red-100: 127 29 29;
+  --red-200: 153 27 27;
+  --red-500: 248 113 113;
+  --red-600: 220 38 38;
+  --red-700: 252 165 165;
+
+  --amber-50: 69 26 3;
+  --amber-100: 120 53 15;
+  --amber-200: 146 64 14;
+  --amber-600: 245 158 11;
+  --amber-700: 252 211 77;
+  --amber-800: 253 230 138;
+
+  --orange-100: 124 45 18;
+  --orange-700: 253 186 116;
+
+  --blue-100: 30 58 138;
+  --blue-500: 96 165 250;
+  --blue-600: 59 130 246;
+  --blue-700: 147 197 253;
+
+  --purple-100: 88 28 135;
+  --purple-700: 216 180 254;
+}
+
+@layer base {
+  input,
+  select,
+  textarea {
+    @apply bg-surface text-slate-900;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--slate-400));
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-slate-200 bg-surface shadow-sm;
+  }
+}
+
 body {
-  @apply bg-slate-100 text-slate-900 antialiased;
+  @apply bg-page text-slate-900 antialiased;
+}
+
+::selection {
+  background: rgb(249 115 22 / 0.25);
+}
+
+:focus-visible {
+  outline: 2px solid rgb(249 115 22 / 0.7);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

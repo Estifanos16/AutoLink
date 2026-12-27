@@ -156,11 +156,13 @@ export interface ImportBatch {
 }
 
 export const inputCls =
-  'rounded-lg border border-slate-300 px-3 py-2 text-sm';
+  'rounded-lg border border-slate-300 bg-surface px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/30';
 export const btnCls =
-  'rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700';
+  'rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink transition-colors hover:bg-brand-600 disabled:cursor-not-allowed disabled:opacity-50';
 export const btnGhostCls =
-  'rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50';
+  'rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-100';
+export const btnDangerCls =
+  'rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 transition-colors hover:bg-red-50';
 export const badgeCls = (active: boolean, kind: 'active' | 'published' = 'active') =>
   `rounded-full px-2 py-0.5 text-xs font-medium ${
     kind === 'published'
