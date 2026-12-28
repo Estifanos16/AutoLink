@@ -10,12 +10,14 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
-import { Button, COLORS } from '../src/components/ui';
+import { ThemeProvider, useTheme } from '../src/lib/theme';
+import { Button } from '../src/components/ui';
 
 function LoadingScreen() {
+  const { colors } = useTheme();
   return (
-    <View style={styles.center}>
-      <ActivityIndicator size="large" color={COLORS.primary} />
+    <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <ActivityIndicator size="large" color={colors.primary} />
     </View>
   );
 }
@@ -27,10 +29,13 @@ function SessionErrorScreen({
   onRetry: () => void;
   onSignOut: () => void;
 }) {
+  const { colors } = useTheme();
   return (
-    <View style={styles.center}>
-      <Text style={styles.errorTitle}>Can&apos;t reach AutoLink</Text>
-      <Text style={styles.errorBody}>
+    <View style={[styles.center, { backgroundColor: colors.background }]}>
+      <Text style={[styles.errorTitle, { color: colors.text }]}>
+        Can&apos;t reach AutoLink
+      </Text>
+      <Text style={[styles.errorBody, { color: colors.muted }]}>
         Check your internet connection and try again. Your session is saved on
         this device.
       </Text>
@@ -38,7 +43,9 @@ function SessionErrorScreen({
         <Button title="Retry" onPress={onRetry} />
       </View>
       <Pressable onPress={onSignOut} hitSlop={8}>
-        <Text style={styles.signOut}>Sign out instead</Text>
+        <Text style={[styles.signOut, { color: colors.primary }]}>
+          Sign out instead
+        </Text>
       </Pressable>
     </View>
   );
@@ -46,6 +53,7 @@ function SessionErrorScreen({
 
 function NavigationGuard() {
   const { status, retrySession, logout } = useAuth();
+  const { colors } = useTheme();
   const segments = useSegments();
   const router = useRouter();
 
@@ -79,19 +87,26 @@ function NavigationGuard() {
     <Stack
       screenOptions={{
         headerShown: false,
-        contentStyle: { backgroundColor: '#fff' },
+        contentStyle: { backgroundColor: colors.background },
       }}
     />
   );
 }
 
+function ThemedStatusBar() {
+  const { isDark } = useTheme();
+  return <StatusBar style={isDark ? 'light' : 'dark'} />;
+}
+
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <StatusBar style="dark" />
-      <AuthProvider>
-        <NavigationGuard />
-      </AuthProvider>
+      <ThemeProvider>
+        <ThemedStatusBar />
+        <AuthProvider>
+          <NavigationGuard />
+        </AuthProvider>
+      </ThemeProvider>
     </SafeAreaProvider>
   );
 }
@@ -101,26 +116,22 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: '#fff',
     padding: 24,
   },
   errorTitle: {
     fontSize: 20,
     fontWeight: '700',
-    color: '#111827',
     marginBottom: 8,
     textAlign: 'center',
   },
   errorBody: {
     fontSize: 14,
-    color: '#6b7280',
     textAlign: 'center',
     marginBottom: 24,
     lineHeight: 20,
   },
   retryButton: { alignSelf: 'stretch', marginBottom: 8 },
   signOut: {
-    color: COLORS.primary,
     fontSize: 14,
     fontWeight: '600',
     padding: 8,

@@ -1,11 +1,18 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS } from './Screen';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../lib/theme';
 import type { MaintenanceProcedure, VehicleProblem } from '../lib/types';
+import { RADIUS } from './ui';
 
 export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
   const [open, setOpen] = useState(false);
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
       <View style={styles.listItemHeader}>
@@ -21,16 +28,16 @@ export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
               .join(' · ')}
           </Text>
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.muted} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
       </View>
       {open ? (
         <View style={styles.expandedBody}>
           {item.summary ? <Text style={styles.bodyText}>{item.summary}</Text> : null}
           <Text style={styles.bodyText}>{item.content}</Text>
           {item.safetyNotes ? (
-            <View style={styles.warningBox}>
-              <Ionicons name="warning-outline" size={14} color="#b45309" />
-              <Text style={styles.warningText}>{item.safetyNotes}</Text>
+            <View style={[styles.warningBox, { backgroundColor: colors.warningSoft }]}>
+              <Ionicons name="warning-outline" size={14} color={colors.warning} />
+              <Text style={[styles.warningText, { color: colors.warning }]}>{item.safetyNotes}</Text>
             </View>
           ) : null}
         </View>
@@ -40,17 +47,19 @@ export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
 }
 
 function SeverityBadge({ severity }: { severity: string | null }) {
+  const { colors, isDark } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   if (!severity) return null;
   const color =
     severity === 'CRITICAL'
-      ? '#dc2626'
+      ? isDark ? '#F87171' : '#DC2626'
       : severity === 'HIGH'
-        ? '#ea580c'
+        ? colors.warning
         : severity === 'MEDIUM'
-          ? '#d97706'
-          : '#64748b';
+          ? isDark ? '#FBBF24' : '#D97706'
+          : colors.muted;
   return (
-    <View style={[styles.severityBadge, { backgroundColor: `${color}18` }]}>
+    <View style={[styles.severityBadge, { backgroundColor: `${color}22` }]}>
       <Text style={[styles.severityText, { color }]}>{severity}</Text>
     </View>
   );
@@ -58,6 +67,8 @@ function SeverityBadge({ severity }: { severity: string | null }) {
 
 export function ProblemCard({ item }: { item: VehicleProblem }) {
   const [open, setOpen] = useState(false);
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
       <View style={styles.listItemHeader}>
@@ -65,7 +76,7 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
           <Text style={styles.listItemTitle}>{item.title}</Text>
           <SeverityBadge severity={item.severity} />
         </View>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={COLORS.muted} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.muted} />
       </View>
       {item.summary ? <Text style={styles.listItemMeta}>{item.summary}</Text> : null}
       {open ? (
@@ -99,9 +110,9 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
             </>
           ) : null}
           {item.safetyWarnings.length > 0 ? (
-            <View style={styles.warningBox}>
-              <Ionicons name="warning-outline" size={14} color="#b45309" />
-              <Text style={styles.warningText}>{item.safetyWarnings.join(' ')}</Text>
+            <View style={[styles.warningBox, { backgroundColor: colors.warningSoft }]}>
+              <Ionicons name="warning-outline" size={14} color={colors.warning} />
+              <Text style={[styles.warningText, { color: colors.warning }]}>{item.safetyWarnings.join(' ')}</Text>
             </View>
           ) : null}
         </View>
@@ -110,73 +121,73 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
   );
 }
 
-const styles = StyleSheet.create({
-  listItem: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-    gap: 4,
-  },
-  listItemHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  listItemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  listItemMeta: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  expandedBody: {
-    marginTop: 8,
-    gap: 6,
-  },
-  bodyText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 20,
-  },
-  subLabel: {
-    fontSize: 12,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginTop: 4,
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-  },
-  bulletText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 20,
-    marginLeft: 4,
-  },
-  warningBox: {
-    flexDirection: 'row',
-    gap: 6,
-    backgroundColor: '#fffbeb',
-    borderRadius: RADIUS.sm,
-    padding: 8,
-    marginTop: 4,
-  },
-  warningText: {
-    flex: 1,
-    fontSize: 12,
-    color: '#92400e',
-    lineHeight: 18,
-  },
-  severityBadge: {
-    borderRadius: RADIUS.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-  },
-  severityText: {
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 0.4,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    listItem: {
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+      gap: 4,
+    },
+    listItemHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    listItemTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: c.text,
+      flexShrink: 1,
+    },
+    listItemMeta: {
+      fontSize: 12,
+      color: c.muted,
+      marginTop: 2,
+    },
+    expandedBody: {
+      marginTop: 8,
+      gap: 6,
+    },
+    bodyText: {
+      fontSize: 13,
+      color: c.text,
+      lineHeight: 20,
+    },
+    subLabel: {
+      fontSize: 12,
+      fontWeight: '800',
+      color: c.text,
+      marginTop: 4,
+      textTransform: 'uppercase',
+      letterSpacing: 0.4,
+    },
+    bulletText: {
+      fontSize: 13,
+      color: c.text,
+      lineHeight: 20,
+      marginLeft: 4,
+    },
+    warningBox: {
+      flexDirection: 'row',
+      gap: 6,
+      borderRadius: RADIUS.sm,
+      padding: 8,
+      marginTop: 4,
+    },
+    warningText: {
+      flex: 1,
+      fontSize: 12,
+      lineHeight: 18,
+    },
+    severityBadge: {
+      borderRadius: RADIUS.pill,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+    },
+    severityText: {
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 0.4,
+    },
+  });

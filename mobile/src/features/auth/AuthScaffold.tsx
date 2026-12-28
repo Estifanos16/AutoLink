@@ -9,7 +9,12 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, RADIUS } from '../../components/ui';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../lib/theme';
+import { RADIUS } from '../../components/ui';
 
 interface AuthScaffoldProps {
   title: string;
@@ -18,6 +23,8 @@ interface AuthScaffoldProps {
 }
 
 export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <KeyboardAvoidingView
@@ -28,14 +35,36 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.header}>
-            <View style={styles.logoBadge}>
-              <Ionicons name="car-sport" size={30} color="#fff" />
+          <View style={styles.hero}>
+            <View
+              style={[
+                styles.logoBadge,
+                { backgroundColor: colors.primary },
+              ]}
+            >
+              <Ionicons name="car-sport" size={34} color={colors.onPrimary} />
             </View>
-            <Text style={styles.brand}>AutoLink</Text>
+            <Text style={styles.brand}>
+              Auto<Text style={{ color: colors.primary }}>Link</Text>
+            </Text>
             <Text style={styles.tagline}>Your vehicle companion</Text>
+            <View style={styles.heroCar}>
+              <Ionicons
+                name="speedometer-outline"
+                size={22}
+                color={colors.primary}
+              />
+              <Text style={styles.heroCarText}>
+                Learn your car. Drive smarter.
+              </Text>
+            </View>
           </View>
-          <View style={styles.card}>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.subtitle}>{subtitle}</Text>
             {children}
@@ -46,53 +75,67 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
   );
 }
 
-const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  flex: { flex: 1 },
-  scroll: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: 20,
-    paddingTop: 48,
-  },
-  header: { alignItems: 'center', marginBottom: 24 },
-  logoBadge: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 12,
-  },
-  brand: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: COLORS.text,
-    letterSpacing: 0.3,
-  },
-  tagline: {
-    fontSize: 13,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: 24,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  title: {
-    fontSize: 20,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: COLORS.muted,
-    marginBottom: 20,
-    lineHeight: 20,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    safe: { flex: 1, backgroundColor: c.background },
+    flex: { flex: 1 },
+    scroll: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: 20,
+      paddingTop: 40,
+      paddingBottom: 32,
+    },
+    hero: { alignItems: 'center', marginBottom: 28 },
+    logoBadge: {
+      width: 72,
+      height: 72,
+      borderRadius: 22,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 14,
+    },
+    brand: {
+      fontSize: 32,
+      fontWeight: '800',
+      color: c.text,
+      letterSpacing: 0.3,
+    },
+    tagline: {
+      fontSize: 13,
+      color: c.muted,
+      marginTop: 4,
+    },
+    heroCar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 16,
+      backgroundColor: c.primarySoft,
+      borderRadius: RADIUS.pill,
+      paddingHorizontal: 14,
+      paddingVertical: 7,
+    },
+    heroCarText: {
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.primary,
+    },
+    card: {
+      borderRadius: RADIUS.lg,
+      padding: 24,
+      borderWidth: 1,
+    },
+    title: {
+      fontSize: 22,
+      fontWeight: '800',
+      color: c.text,
+      marginBottom: 4,
+    },
+    subtitle: {
+      fontSize: 14,
+      color: c.muted,
+      marginBottom: 20,
+      lineHeight: 20,
+    },
+  });

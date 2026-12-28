@@ -49,3 +49,13 @@ export function listSystemProblems(systemId: string, pageSize = 10) {
     `/knowledge/problems?systemId=${systemId}&pageSize=${pageSize}`,
   );
 }
+
+export function listProblems(params: { page?: number; pageSize?: number } = {}) {
+  const qs = new URLSearchParams();
+  if (params.page) qs.set('page', String(params.page));
+  if (params.pageSize) qs.set('pageSize', String(params.pageSize));
+  const s = qs.toString();
+  return apiRequest<Paginated<VehicleProblem>>(
+    `/knowledge/problems${s ? `?${s}` : ''}`,
+  );
+}

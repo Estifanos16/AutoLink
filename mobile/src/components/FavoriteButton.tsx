@@ -3,7 +3,7 @@ import { Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../lib/auth';
 import { isFavorite, toggleFavorite, type FavoriteGuide } from '../lib/favorites';
-import { COLORS } from './ui';
+import { useTheme } from '../lib/theme';
 
 /**
  * Heart toggle for guide favorites. Favorites are stored locally per
@@ -11,6 +11,7 @@ import { COLORS } from './ui';
  */
 export function FavoriteButton({ guide }: { guide: FavoriteGuide }) {
   const { user } = useAuth();
+  const { colors } = useTheme();
   const userId = user?.id ?? null;
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,7 +57,7 @@ export function FavoriteButton({ guide }: { guide: FavoriteGuide }) {
       <Ionicons
         name={active ? 'heart' : 'heart-outline'}
         size={22}
-        color={active ? COLORS.accent : COLORS.muted}
+        color={active ? colors.accent : colors.muted}
       />
     </Pressable>
   );

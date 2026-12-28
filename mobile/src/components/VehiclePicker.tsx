@@ -13,8 +13,13 @@ import {
   ErrorView,
   LoadingView,
 } from './Screen';
-import { COLORS, RADIUS } from './ui';
+import { RADIUS } from './ui';
 import { listBrands, listModels } from '../features/vehicles/api';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../lib/theme';
 import type {
   VehicleBrand,
   VehicleModel,
@@ -41,6 +46,8 @@ export function VehiclePicker({
   onSelect,
   onClose,
 }: VehiclePickerProps) {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [step, setStep] = useState<Step>('brand');
   const [brand, setBrand] = useState<VehicleBrand | null>(null);
   const [brands, setBrands] = useState<VehicleBrand[] | null>(null);
@@ -103,7 +110,7 @@ export function VehiclePicker({
       <View style={styles.container}>
         <View style={styles.header}>
           <Pressable onPress={handleClose} hitSlop={10} accessibilityRole="button">
-            <Ionicons name="close" size={24} color={COLORS.text} />
+            <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
           <Text style={styles.headerTitle}>{title}</Text>
           <View style={styles.headerSpacer} />
@@ -118,7 +125,7 @@ export function VehiclePicker({
             }}
             accessibilityRole="button"
           >
-            <Ionicons name="chevron-back" size={18} color={COLORS.primary} />
+            <Ionicons name="chevron-back" size={18} color={colors.primary} />
             <Text style={styles.backText}>{brand.name}</Text>
           </Pressable>
         ) : null}
@@ -147,10 +154,10 @@ export function VehiclePicker({
                   accessibilityRole="button"
                 >
                   <View style={styles.rowIcon}>
-                    <Ionicons name="car-sport" size={20} color={COLORS.primary} />
+                    <Ionicons name="car-sport" size={20} color={colors.primary} />
                   </View>
                   <Text style={styles.rowTitle}>{item.name}</Text>
-                  <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+                  <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
                 </Pressable>
               )}
             />
@@ -179,7 +186,7 @@ export function VehiclePicker({
                   accessibilityRole="button"
                 >
                   <View style={styles.rowIcon}>
-                    <Ionicons name="car" size={20} color={COLORS.primary} />
+                    <Ionicons name="car" size={20} color={colors.primary} />
                   </View>
                   <View style={styles.rowText}>
                     <Text style={styles.rowTitle}>{item.name}</Text>
@@ -205,59 +212,60 @@ export function VehiclePicker({
   );
 }
 
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 14,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  headerTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
-  },
-  headerSpacer: { width: 24 },
-  backRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    backgroundColor: COLORS.surface,
-  },
-  backText: { fontSize: 14, fontWeight: '700', color: COLORS.primary },
-  list: { padding: 16, gap: 10 },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 14,
-  },
-  rowIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  rowText: { flex: 1 },
-  rowTitle: { fontSize: 16, fontWeight: '700', color: COLORS.text },
-  rowSubtitle: { fontSize: 13, color: COLORS.muted, marginTop: 2 },
-  footerHint: {
-    textAlign: 'center',
-    fontSize: 12,
-    color: COLORS.muted,
-    paddingBottom: 16,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    container: { flex: 1, backgroundColor: c.background },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      backgroundColor: c.surface,
+      borderBottomWidth: 1,
+      borderBottomColor: c.border,
+    },
+    headerTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: c.text,
+    },
+    headerSpacer: { width: 24 },
+    backRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      backgroundColor: c.surface,
+    },
+    backText: { fontSize: 14, fontWeight: '700', color: c.primary },
+    list: { padding: 16, gap: 10 },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      backgroundColor: c.surface,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 14,
+    },
+    rowIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: c.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    rowText: { flex: 1 },
+    rowTitle: { fontSize: 16, fontWeight: '700', color: c.text },
+    rowSubtitle: { fontSize: 13, color: c.muted, marginTop: 2 },
+    footerHint: {
+      textAlign: 'center',
+      fontSize: 12,
+      color: c.muted,
+      paddingBottom: 16,
+    },
+  });
