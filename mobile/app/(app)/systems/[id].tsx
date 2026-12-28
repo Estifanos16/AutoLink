@@ -1,4 +1,5 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -7,7 +8,6 @@ import {
 } from '../../../src/components/knowledge';
 import {
   Card,
-  COLORS,
   EmptyView,
   ErrorView,
   LoadingView,
@@ -19,7 +19,14 @@ import {
   listSystemProblems,
   listSystemProcedures,
 } from '../../../src/features/systems/api';
+import { useAuth } from '../../../src/lib/auth';
+import { recordView } from '../../../src/lib/recentlyViewed';
 import { useFetch } from '../../../src/lib/useFetch';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 import type {
   MaintenanceProcedure,
   SystemDetail,
@@ -34,6 +41,9 @@ interface SystemOverview {
 
 export default function SystemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
+  const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const { state, reload } = useFetch<SystemOverview>(async () => {
     const [system, procedures, problems] = await Promise.all([
       getSystem(id),
@@ -50,6 +60,18 @@ export default function SystemDetailScreen() {
   const title =
     state.status === 'success' ? state.data.system.name : 'System';
 
+  useEffect(() => {
+    if (state.status === 'success' && user?.id) {
+      void recordView(user.id, {
+        kind: 'system',
+        id: state.data.system.id,
+        title: state.data.system.name,
+        subtitle: state.data.system.category,
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.status, user?.id]);
+
   return (
     <>
       <Stack.Screen options={{ title }} />
@@ -61,8 +83,17 @@ export default function SystemDetailScreen() {
         {state.status === 'success' ? (
           <>
             <View style={styles.hero}>
-              <View style={styles.heroIcon}>
-                <Ionicons name="cog-outline" size={44} color={COLORS.primary} />
+              <View
+                style={[
+                  styles.heroIcon,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name="cog"
+                  size={52}
+                  color={colors.primary}
+                />
               </View>
               {state.data.system.category ? (
                 <Tag
@@ -71,6 +102,14 @@ export default function SystemDetailScreen() {
                 />
               ) : null}
               <Text style={styles.name}>{state.data.system.name}</Text>
+              <Text style={styles.heroMeta}>
+                {state.data.system.componentCount} component
+                {state.data.system.componentCount === 1 ? '' : 's'} ·{' '}
+                {state.data.procedures.length} procedure
+                {state.data.procedures.length === 1 ? '' : 's'} ·{' '}
+                {state.data.problems.length} common problem
+                {state.data.problems.length === 1 ? '' : 's'}
+              </Text>
             </View>
 
             <Card>
@@ -87,7 +126,10 @@ export default function SystemDetailScreen() {
                   Components ({state.data.system.components.length})
                 </Text>
                 {state.data.system.components.map((c) => (
-                  <View key={c.id} style={styles.listItem}>
+                  <View
+                    key={c.id}
+                    style={[styles.listItem, { borderBottomColor: colors.border }]}
+                  >
                     <Text style={styles.listItemTitle}>{c.name}</Text>
                     <Text style={styles.listItemMeta}>
                       {[
@@ -145,58 +187,61 @@ export default function SystemDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hero: {
-    alignItems: 'center',
-    paddingVertical: 24,
-    gap: 10,
-  },
-  heroIcon: {
-    width: 96,
-    height: 96,
-    borderRadius: 28,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 6,
-  },
-  name: {
-    fontSize: 26,
-    fontWeight: '800',
-    color: COLORS.text,
-    textAlign: 'center',
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginBottom: 8,
-  },
-  description: {
-    fontSize: 15,
-    color: '#334155',
-    lineHeight: 24,
-  },
-  listItem: {
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
-    gap: 4,
-  },
-  listItemTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: COLORS.text,
-  },
-  listItemMeta: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  bodyText: {
-    fontSize: 13,
-    color: '#334155',
-    lineHeight: 20,
-    marginTop: 4,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    hero: {
+      alignItems: 'center',
+      paddingVertical: 24,
+      gap: 10,
+    },
+    heroIcon: {
+      width: 104,
+      height: 104,
+      borderRadius: 30,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 6,
+    },
+    name: {
+      fontSize: 26,
+      fontWeight: '800',
+      color: c.text,
+      textAlign: 'center',
+    },
+    heroMeta: {
+      fontSize: 13,
+      color: c.muted,
+      textAlign: 'center',
+    },
+    sectionTitle: {
+      fontSize: 15,
+      fontWeight: '800',
+      color: c.text,
+      marginBottom: 8,
+    },
+    description: {
+      fontSize: 15,
+      color: c.text,
+      lineHeight: 24,
+    },
+    listItem: {
+      paddingVertical: 10,
+      borderBottomWidth: 1,
+      gap: 4,
+    },
+    listItemTitle: {
+      fontSize: 14,
+      fontWeight: '700',
+      color: c.text,
+    },
+    listItemMeta: {
+      fontSize: 12,
+      color: c.muted,
+      marginTop: 2,
+    },
+    bodyText: {
+      fontSize: 13,
+      color: c.muted,
+      lineHeight: 20,
+    },
+  });

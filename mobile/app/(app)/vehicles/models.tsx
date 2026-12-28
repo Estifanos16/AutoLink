@@ -16,10 +16,15 @@ import {
   Screen,
   SearchInput,
 } from '../../../src/components/Screen';
-import { Chip, COLORS } from '../../../src/components/ui';
+import { Chip } from '../../../src/components/ui';
 import { listBrands, listModels } from '../../../src/features/vehicles/api';
 import { useAuth } from '../../../src/lib/auth';
 import { useFetch } from '../../../src/lib/useFetch';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 import type {
   Paginated,
   VehicleBrand,
@@ -37,6 +42,8 @@ interface ExtraState {
 
 export default function ModelsScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const preferred = user?.vehicle ?? null;
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -176,18 +183,27 @@ export default function ModelsScreen() {
                     <Ionicons
                       name="car"
                       size={20}
-                      color={COLORS.primary}
+                      color={colors.primary}
                     />
                   }
                   right={
                     isPreferred ? (
-                      <View style={styles.prefBadge}>
+                      <View
+                        style={[
+                          styles.prefBadge,
+                          { backgroundColor: colors.accentSoft },
+                        ]}
+                      >
                         <Ionicons
                           name="star"
                           size={10}
-                          color={COLORS.accent}
+                          color={colors.accent}
                         />
-                        <Text style={styles.prefBadgeText}>Yours</Text>
+                        <Text
+                          style={[styles.prefBadgeText, { color: colors.accent }]}
+                        >
+                          Yours
+                        </Text>
                       </View>
                     ) : undefined
                   }
@@ -202,23 +218,22 @@ export default function ModelsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  controls: { padding: 16, paddingBottom: 8, gap: 10 },
-  chips: { gap: 8, paddingRight: 16 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  prefBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    borderRadius: 999,
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  prefBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.accent,
-    letterSpacing: 0.3,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    controls: { padding: 16, paddingBottom: 8, gap: 10 },
+    chips: { gap: 8, paddingRight: 16 },
+    list: { padding: 16, gap: 10, paddingBottom: 32 },
+    prefBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    prefBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
+  });

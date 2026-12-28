@@ -7,14 +7,14 @@ import {
 } from '../../../../src/components/knowledge';
 import {
   Card,
-  COLORS,
   ErrorView,
   LoadingView,
-  RADIUS,
   Screen,
   Tag,
 } from '../../../../src/components/Screen';
+import { useTheme, useThemedStyles, type ThemeColors } from '../../../../src/lib/theme';
 import { getModelOverview } from '../../../../src/features/vehicles/api';
+import { RADIUS } from '../../../../src/components/ui';
 import { useAuth } from '../../../../src/lib/auth';
 import { useFetch } from '../../../../src/lib/useFetch';
 import type {
@@ -43,6 +43,8 @@ const MEDIA_ICONS: Record<MediaAsset['type'], keyof typeof Ionicons.glyphMap> = 
 export default function ModelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const router = useRouter();
   const { state, reload } = useFetch<ModelOverview>(() => getModelOverview(id), [id]);
   const isPreferred = user?.vehicle?.id === id;
@@ -63,13 +65,13 @@ export default function ModelDetailScreen() {
           <>
             <View style={styles.hero}>
               <View style={styles.heroIcon}>
-                <Ionicons name="car-sport" size={44} color={COLORS.primary} />
+                <Ionicons name="car-sport" size={44} color={colors.primary} />
               </View>
               <Tag label={state.data.model.brand.name} icon="pricetag-outline" />
               <Text style={styles.name}>{state.data.model.name}</Text>
               {isPreferred ? (
                 <View style={styles.yoursBadge}>
-                  <Ionicons name="star" size={12} color={COLORS.accent} />
+                  <Ionicons name="star" size={12} color={colors.accent} />
                   <Text style={styles.yoursText}>Your selected vehicle</Text>
                 </View>
               ) : null}
@@ -194,12 +196,12 @@ export default function ModelDetailScreen() {
                       accessibilityRole="button"
                       accessibilityLabel={`Open ${s.name} system`}
                     >
-                      <Ionicons name="cog-outline" size={14} color={COLORS.primary} />
+                      <Ionicons name="cog-outline" size={14} color={colors.primary} />
                       <Text style={styles.systemChipText}>
                         {s.name}
                         {s.componentCount ? ` (${s.componentCount})` : ''}
                       </Text>
-                      <Ionicons name="chevron-forward" size={12} color={COLORS.muted} />
+                      <Ionicons name="chevron-forward" size={12} color={colors.muted} />
                     </Pressable>
                   ))}
                 </View>
@@ -216,7 +218,7 @@ export default function ModelDetailScreen() {
                     onPress={() => void Linking.openURL(m.url)}
                   >
                     <View style={styles.listItemHeader}>
-                      <Ionicons name={MEDIA_ICONS[m.type]} size={18} color={COLORS.primary} />
+                      <Ionicons name={MEDIA_ICONS[m.type]} size={18} color={colors.primary} />
                       <View style={{ flex: 1, marginLeft: 8 }}>
                         <Text style={styles.listItemTitle}>
                           {m.title ?? m.type}
@@ -225,7 +227,7 @@ export default function ModelDetailScreen() {
                           {m.attribution ?? m.source ?? m.url}
                         </Text>
                       </View>
-                      <Ionicons name="open-outline" size={16} color={COLORS.muted} />
+                      <Ionicons name="open-outline" size={16} color={colors.muted} />
                     </View>
                   </Pressable>
                 ))}
@@ -238,7 +240,8 @@ export default function ModelDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
   hero: {
     alignItems: 'center',
     paddingVertical: 24,
@@ -248,7 +251,7 @@ const styles = StyleSheet.create({
     width: 96,
     height: 96,
     borderRadius: RADIUS.lg + 8,
-    backgroundColor: COLORS.primarySoft,
+    backgroundColor: c.primarySoft,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 6,
@@ -256,7 +259,7 @@ const styles = StyleSheet.create({
   name: {
     fontSize: 26,
     fontWeight: '800',
-    color: COLORS.text,
+    color: c.text,
     textAlign: 'center',
   },
   yoursBadge: {
@@ -264,31 +267,31 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
     borderRadius: RADIUS.pill,
-    backgroundColor: COLORS.accentSoft,
+    backgroundColor: c.accentSoft,
     paddingHorizontal: 12,
     paddingVertical: 5,
   },
   yoursText: {
     fontSize: 12,
     fontWeight: '800',
-    color: COLORS.accent,
+    color: c.accent,
     letterSpacing: 0.3,
   },
   sectionTitle: {
     fontSize: 15,
     fontWeight: '800',
-    color: COLORS.text,
+    color: c.text,
     marginBottom: 8,
   },
   description: {
     fontSize: 15,
-    color: '#334155',
+    color: c.text,
     lineHeight: 24,
   },
   listItem: {
     paddingVertical: 10,
     borderBottomWidth: 1,
-    borderBottomColor: '#f1f5f9',
+    borderBottomColor: c.border,
     gap: 4,
   },
   listItemHeader: {
@@ -299,11 +302,11 @@ const styles = StyleSheet.create({
   listItemTitle: {
     fontSize: 14,
     fontWeight: '700',
-    color: COLORS.text,
+    color: c.text,
   },
   listItemMeta: {
     fontSize: 12,
-    color: COLORS.muted,
+    color: c.muted,
     marginTop: 2,
   },
   systemGrid: {
@@ -315,7 +318,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: COLORS.primarySoft,
+    backgroundColor: c.primarySoft,
     borderRadius: RADIUS.pill,
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -325,7 +328,7 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     fontSize: 12,
     fontWeight: '700',
-    color: COLORS.primary,
+    color: c.primary,
   },
   systemChipPressed: {
     opacity: 0.7,

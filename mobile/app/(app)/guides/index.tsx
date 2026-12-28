@@ -1,5 +1,5 @@
-import { router, Stack } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, Stack, useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -12,18 +12,23 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
-  ListItem,
   LoadingView,
   Screen,
   SearchInput,
+  formatDate,
 } from '../../../src/components/Screen';
 import { FavoriteButton } from '../../../src/components/FavoriteButton';
-import { Chip, COLORS } from '../../../src/components/ui';
+import { Chip } from '../../../src/components/ui';
 import {
   listGuideCategories,
   listGuides,
 } from '../../../src/features/guides/api';
 import { useFetch } from '../../../src/lib/useFetch';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 import type { Guide, Paginated } from '../../../src/lib/types';
 
 const PAGE_SIZE = 20;
@@ -36,6 +41,8 @@ interface ExtraState {
 }
 
 export default function GuidesScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -85,6 +92,15 @@ export default function GuidesScreen() {
     ? extra.totalPages
     : (first?.pagination.totalPages ?? 1);
 
+  // Favorites live in AsyncStorage; refetch flag keeps cards fresh after
+  // returning from the favorites screen.
+  const [, setFavTick] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      setFavTick((t) => t + 1);
+    }, []),
+  );
+
   async function loadMore() {
     if (loadingMore || currentPage >= currentTotal) return;
     setLoadingMore(true);
@@ -108,6 +124,7 @@ export default function GuidesScreen() {
       <Stack.Screen
         options={{
           title: 'Guides',
+          headerShown: false,
           headerRight: () => (
             <Pressable
               onPress={() => router.push('/guides/favorites')}
@@ -116,12 +133,36 @@ export default function GuidesScreen() {
               accessibilityLabel="Favorites"
               style={{ marginRight: 16 }}
             >
-              <Ionicons name="heart-outline" size={24} color={COLORS.accent} />
+              <Ionicons name="heart-outline" size={24} color={colors.accent} />
             </Pressable>
           ),
         }}
       />
       <Screen scroll={false}>
+        <View style={styles.header}>
+          <View style={styles.headerRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.title}>Learning Library</Text>
+              <Text style={styles.subtitle}>
+                Guides for maintaining your vehicle.
+              </Text>
+            </View>
+            <Pressable
+              onPress={() => router.push('/guides/favorites')}
+              accessibilityRole="button"
+              accessibilityLabel="Favorites"
+              style={[
+                styles.favBtn,
+                { borderColor: colors.border, backgroundColor: colors.surface },
+              ]}
+            >
+              <Ionicons name="heart-outline" size={18} color={colors.accent} />
+              <Text style={[styles.favBtnText, { color: colors.text }]}>
+                Saved
+              </Text>
+            </Pressable>
+          </View>
+        </View>
         <View style={styles.controls}>
           <SearchInput
             placeholder="Search guides…"
@@ -171,6 +212,8 @@ export default function GuidesScreen() {
           <FlatList
             data={guides}
             keyExtractor={(g) => g.id}
+            numColumns={2}
+            columnWrapperStyle={styles.row}
             contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
@@ -180,26 +223,60 @@ export default function GuidesScreen() {
               ) : undefined
             }
             renderItem={({ item }) => (
-              <ListItem
-                title={item.title}
-                subtitle={item.summary ?? item.category}
-                icon={
-                  <Ionicons
-                    name="document-text-outline"
-                    size={20}
-                    color={COLORS.primary}
-                  />
-                }
-                right={
-                  <View style={styles.rightCol}>
-                    <View style={styles.tag}>
-                      <Text style={styles.tagText}>{item.category}</Text>
+              <View
+                style={[
+                  styles.cardWrap,
+                  { borderColor: colors.border, backgroundColor: colors.surface },
+                ]}
+              >
+                <Pressable
+                  style={styles.card}
+                  onPress={() => router.push(`/guides/${item.id}`)}
+                  accessibilityRole="button"
+                >
+                  <View
+                    style={[
+                      styles.thumb,
+                      { backgroundColor: colors.primarySoft },
+                    ]}
+                  >
+                    <Ionicons
+                      name="document-text"
+                      size={30}
+                      color={colors.primary}
+                    />
+                    <View
+                      style={[
+                        styles.categoryPill,
+                        { backgroundColor: colors.surface },
+                      ]}
+                    >
+                      <Text
+                        style={[styles.categoryPillText, { color: colors.primary }]}
+                        numberOfLines={1}
+                      >
+                        {item.category}
+                      </Text>
                     </View>
-                    <FavoriteButton guide={item} />
                   </View>
-                }
-                onPress={() => router.push(`/guides/${item.id}`)}
-              />
+                  <Text style={styles.cardTitle} numberOfLines={2}>
+                    {item.title}
+                  </Text>
+                  {item.summary ? (
+                    <Text style={styles.cardSummary} numberOfLines={2}>
+                      {item.summary}
+                    </Text>
+                  ) : null}
+                  {item.publishedAt ? (
+                    <Text style={styles.cardDate}>
+                      {formatDate(item.publishedAt)}
+                    </Text>
+                  ) : null}
+                </Pressable>
+                <View style={styles.favCorner}>
+                  <FavoriteButton guide={item} />
+                </View>
+              </View>
             )}
           />
         ) : null}
@@ -208,16 +285,80 @@ export default function GuidesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  controls: { padding: 16, paddingBottom: 8, gap: 10 },
-  chips: { gap: 8, paddingRight: 16 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  rightCol: { alignItems: 'flex-end', gap: 8 },
-  tag: {
-    borderRadius: 999,
-    backgroundColor: '#eef2ff',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  tagText: { fontSize: 11, fontWeight: '700', color: '#4338ca' },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+    headerRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    title: { fontSize: 26, fontWeight: '800', color: c.text },
+    subtitle: { fontSize: 14, color: c.muted, marginTop: 4 },
+    favBtn: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      borderWidth: 1,
+      borderRadius: 12,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    favBtnText: { fontSize: 13, fontWeight: '700' },
+    controls: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
+    chips: { gap: 8, paddingRight: 16 },
+    list: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+    row: { gap: 10 },
+    cardWrap: {
+      flex: 1,
+      borderRadius: 18,
+      borderWidth: 1,
+      overflow: 'hidden',
+    },
+    card: { paddingBottom: 12 },
+    thumb: {
+      height: 96,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    categoryPill: {
+      position: 'absolute',
+      bottom: 8,
+      left: 10,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 3,
+    },
+    categoryPillText: {
+      fontSize: 10,
+      fontWeight: '800',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+    },
+    cardTitle: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: c.text,
+      paddingHorizontal: 12,
+      marginTop: 10,
+      minHeight: 36,
+    },
+    cardSummary: {
+      fontSize: 12,
+      color: c.muted,
+      lineHeight: 17,
+      paddingHorizontal: 12,
+      marginTop: 4,
+      minHeight: 34,
+    },
+    cardDate: {
+      fontSize: 11,
+      color: c.muted,
+      paddingHorizontal: 12,
+      marginTop: 6,
+    },
+    favCorner: {
+      position: 'absolute',
+      top: 8,
+      right: 8,
+      backgroundColor: c.surface,
+      borderRadius: 999,
+      padding: 4,
+    },
+  });

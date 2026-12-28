@@ -3,11 +3,9 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  COLORS,
   EmptyView,
   formatDate,
   LoadingView,
-  RADIUS,
   Screen,
 } from '../../../src/components/Screen';
 import { useAuth } from '../../../src/lib/auth';
@@ -16,9 +14,16 @@ import {
   removeFavorite,
   type FavoriteGuide,
 } from '../../../src/lib/favorites';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 
 export default function FavoritesScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const userId = user?.id ?? null;
   const [favorites, setFavorites] = useState<FavoriteGuide[] | null>(null);
 
@@ -41,12 +46,15 @@ export default function FavoritesScreen() {
     <>
       <Stack.Screen options={{ title: 'Favorites' }} />
       <Screen scroll={false}>
+        <Text style={styles.pageHint}>
+          Saved on this device only.
+        </Text>
         {favorites === null ? (
           <LoadingView label="Loading favorites…" />
         ) : favorites.length === 0 ? (
           <EmptyView
             title="No favorites yet"
-            subtitle="Tap the heart on any guide to save it here. Favorites are stored on this device only."
+            subtitle="Tap the heart on any guide to save it here."
             icon="heart-outline"
           />
         ) : (
@@ -56,13 +64,30 @@ export default function FavoritesScreen() {
             contentContainerStyle={styles.list}
             renderItem={({ item }) => (
               <Pressable
-                style={styles.card}
+                style={[
+                  styles.card,
+                  { borderColor: colors.border, backgroundColor: colors.surface },
+                ]}
                 onPress={() => router.push(`/guides/${item.id}`)}
                 accessibilityRole="button"
               >
+                <View
+                  style={[
+                    styles.thumb,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons
+                    name="document-text"
+                    size={22}
+                    color={colors.primary}
+                  />
+                </View>
                 <View style={styles.textCol}>
-                  <Text style={styles.category}>{item.category}</Text>
-                  <Text style={styles.title}>{item.title}</Text>
+                  <Text style={[styles.category, { color: colors.primary }]}>
+                    {item.category}
+                  </Text>
+                  <Text style={styles.title2}>{item.title}</Text>
                   {item.summary ? (
                     <Text style={styles.summary} numberOfLines={2}>
                       {item.summary}
@@ -81,7 +106,7 @@ export default function FavoritesScreen() {
                   accessibilityLabel={`Remove ${item.title} from favorites`}
                   style={styles.removeBtn}
                 >
-                  <Ionicons name="heart" size={20} color={COLORS.accent} />
+                  <Ionicons name="heart" size={20} color={colors.accent} />
                 </Pressable>
               </Pressable>
             )}
@@ -92,34 +117,46 @@ export default function FavoritesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  card: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 16,
-  },
-  textCol: { flex: 1 },
-  category: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: '#4338ca',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginBottom: 4,
-  },
-  title: { fontSize: 16, fontWeight: '800', color: COLORS.text },
-  summary: {
-    fontSize: 13,
-    color: COLORS.muted,
-    marginTop: 4,
-    lineHeight: 18,
-  },
-  date: { fontSize: 12, color: '#94a3b8', marginTop: 6 },
-  removeBtn: { padding: 4 },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    pageHint: {
+      fontSize: 13,
+      color: c.muted,
+      paddingHorizontal: 16,
+      paddingTop: 8,
+      paddingBottom: 4,
+    },
+    list: { padding: 16, gap: 10, paddingBottom: 32 },
+    card: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      gap: 12,
+      borderRadius: 18,
+      borderWidth: 1,
+      padding: 14,
+    },
+    thumb: {
+      width: 52,
+      height: 52,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    textCol: { flex: 1 },
+    category: {
+      fontSize: 11,
+      fontWeight: '800',
+      textTransform: 'uppercase',
+      letterSpacing: 0.5,
+      marginBottom: 4,
+    },
+    title2: { fontSize: 16, fontWeight: '800', color: c.text },
+    summary: {
+      fontSize: 13,
+      color: c.muted,
+      marginTop: 4,
+      lineHeight: 18,
+    },
+    date: { fontSize: 12, color: c.muted, marginTop: 6 },
+    removeBtn: { padding: 4 },
+  });

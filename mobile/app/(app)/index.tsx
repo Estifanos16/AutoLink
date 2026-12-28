@@ -1,177 +1,614 @@
-import { router } from 'expo-router';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
-  Card,
-  COLORS,
+  EmptyView,
+  ErrorView,
+  LoadingView,
   Screen,
+  formatDate,
 } from '../../src/components/Screen';
-import { Avatar, RADIUS, SectionHeader } from '../../src/components/ui';
+import { Avatar, Button, SectionHeader } from '../../src/components/ui';
 import { useAuth } from '../../src/lib/auth';
-import type { VehicleSummary } from '../../src/lib/types';
+import {
+  getRecent,
+  recentHref,
+  type RecentItem,
+} from '../../src/lib/recentlyViewed';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../src/lib/theme';
+import { useFetch } from '../../src/lib/useFetch';
+import { listGuides } from '../../src/features/guides/api';
+import { listSystems } from '../../src/features/systems/api';
+import type {
+  Guide,
+  Paginated,
+  VehicleSystem,
+} from '../../src/lib/types';
 
-const ACTIONS = [
+const QUICK_ACTIONS = [
   {
-    title: 'Vehicle catalog',
-    subtitle: 'Browse brands & models',
-    href: '/vehicles',
-    icon: 'car-sport' as const,
+    title: 'Vehicle systems',
+    subtitle: 'Learn how your car works',
+    href: '/systems',
+    icon: 'cog' as const,
   },
   {
     title: 'Guides',
-    subtitle: 'Maintenance & troubleshooting',
+    subtitle: 'Maintenance & fixes',
     href: '/guides',
     icon: 'book' as const,
   },
   {
-    title: 'Request assistance',
-    subtitle: 'Get help on the road',
-    href: '/assistance/new',
-    icon: 'construct' as const,
-  },
-  {
-    title: 'My requests',
-    subtitle: 'Track assistance status',
+    title: 'Get assistance',
+    subtitle: 'Help when you need it',
     href: '/assistance',
-    icon: 'clipboard' as const,
+    icon: 'construct' as const,
   },
 ];
 
+const SYSTEM_ICON = 'cog-outline' as const;
+
 export default function HomeScreen() {
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const firstName = user?.name?.split(' ')[0] ?? 'Driver';
-  const vehicle: VehicleSummary | null = user?.vehicle ?? null;
+  const vehicle = user?.vehicle ?? null;
+  const userId = user?.id ?? null;
+
+  const [recent, setRecent] = useState<RecentItem[]>([]);
+  const reloadRecent = useCallback(() => {
+    if (!userId) {
+      setRecent([]);
+      return;
+    }
+    void getRecent(userId).then(setRecent);
+  }, [userId]);
+  useFocusEffect(
+    useCallback(() => {
+      reloadRecent();
+    }, [reloadRecent]),
+  );
+  const systemsState = useFetch<Paginated<VehicleSystem>>(
+    () => listSystems({ pageSize: 8 }),
+    [],
+  );
+  const guidesState = useFetch<Paginated<Guide>>(
+    () => listGuides({ pageSize: 6 }),
+    [],
+  );
+
+  const systems =
+    systemsState.state.status === 'success' ? systemsState.state.data.data : [];
+  const guides =
+    guidesState.state.status === 'success' ? guidesState.state.data.data : [];
 
   return (
     <Screen>
       <View style={styles.topBar}>
         <View style={styles.topBarText}>
-          <Text style={styles.brand}>AutoLink</Text>
-          <Text style={styles.greeting}>Welcome back, {firstName}</Text>
+          <Text style={styles.brand}>
+            Auto<Text style={{ color: colors.primary }}>Link</Text>
+          </Text>
+          <Text style={styles.greeting}>
+            {greetingForHour()}, {firstName}
+          </Text>
         </View>
-        <Pressable
-          onPress={() => router.push('/profile')}
-          accessibilityRole="button"
-          accessibilityLabel="Open profile"
-          hitSlop={8}
-        >
-          <Avatar name={user?.name ?? 'Driver'} size={44} />
-        </Pressable>
+        <View style={styles.topBarActions}>
+          <Pressable
+            onPress={() => router.push('/notifications')}
+            accessibilityRole="button"
+            accessibilityLabel="Notifications"
+            hitSlop={8}
+            style={styles.iconBtn}
+          >
+            <Ionicons
+              name="notifications-outline"
+              size={24}
+              color={colors.text}
+            />
+          </Pressable>
+          <Pressable
+            onPress={() => router.push('/profile')}
+            accessibilityRole="button"
+            accessibilityLabel="Open profile"
+            hitSlop={8}
+          >
+            <Avatar name={user?.name ?? 'Driver'} size={42} />
+          </Pressable>
+        </View>
       </View>
 
-      <Card onPress={() => router.push('/profile')}>
-        <View style={styles.vehicleRow}>
-          <View style={styles.vehicleIcon}>
-            <Ionicons name="car-sport" size={26} color={COLORS.primary} />
-          </View>
-          <View style={styles.vehicleText}>
-            <Text style={styles.vehicleLabel}>
-              {vehicle ? 'Your vehicle' : 'No vehicle selected'}
-            </Text>
-            <Text style={styles.vehicleName}>
-              {vehicle
-                ? `${vehicle.brand.name} ${vehicle.name}`
-                : 'Add your vehicle in Profile'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color="#cbd5e1" />
-        </View>
-      </Card>
-
-      <SectionHeader title="Quick actions" />
-      <View style={styles.grid}>
-        {ACTIONS.map((action) => (
+      {/* My Vehicle */}
+      <SectionHeader
+        title="My vehicle"
+        action={
           <Pressable
-            key={action.href}
-            style={styles.actionCard}
-            onPress={() => router.push(action.href)}
+            onPress={() => router.push('/vehicles')}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.linkAction}>Garage</Text>
+          </Pressable>
+        }
+      />
+      {vehicle ? (
+        <Pressable
+          style={[styles.vehicleCard, { borderColor: colors.border }]}
+          onPress={() => router.push(`/vehicles/model/${vehicle.id}`)}
+          accessibilityRole="button"
+        >
+          <View style={styles.vehicleArt}>
+            <View
+              style={[
+                styles.vehicleArtGlow,
+                { backgroundColor: colors.primarySoft },
+              ]}
+            />
+            <Ionicons
+              name="car-sport"
+              size={64}
+              color={colors.primary}
+            />
+          </View>
+          <View style={styles.vehicleInfo}>
+            <Text style={styles.vehicleKicker}>Your ride</Text>
+            <Text style={styles.vehicleName} numberOfLines={2}>
+              {vehicle.brand.name} {vehicle.name}
+            </Text>
+            <View style={styles.vehicleMetaRow}>
+              <View
+                style={[
+                  styles.primaryDot,
+                  { backgroundColor: colors.primary },
+                ]}
+              />
+              <Text style={styles.vehicleMeta}>Primary vehicle</Text>
+            </View>
+          </View>
+          <Ionicons
+            name="chevron-forward"
+            size={20}
+            color={colors.placeholder}
+          />
+        </Pressable>
+      ) : (
+        <View
+          style={[
+            styles.vehicleCard,
+            styles.vehicleEmpty,
+            { borderColor: colors.border, backgroundColor: colors.surface },
+          ]}
+        >
+          <View
+            style={[
+              styles.vehicleArt,
+              { backgroundColor: colors.surfaceAlt },
+            ]}
+          >
+            <Ionicons
+              name="car-outline"
+              size={48}
+              color={colors.muted}
+            />
+          </View>
+          <View style={styles.vehicleInfo}>
+            <Text style={styles.vehicleName}>No vehicle yet</Text>
+            <Text style={styles.vehicleMeta}>
+              Add your car to unlock personalized guides.
+            </Text>
+            <View style={{ marginTop: 10 }}>
+              <Button
+                title="Add vehicle"
+                onPress={() => router.push('/vehicles')}
+              />
+            </View>
+          </View>
+        </View>
+      )}
+
+      {/* Quick actions */}
+      <SectionHeader title="Quick actions" />
+      <View style={styles.quickRow}>
+        {QUICK_ACTIONS.map((a) => (
+          <Pressable
+            key={a.href}
+            style={[styles.quickCard, { backgroundColor: colors.surface, borderColor: colors.border }]}
+            onPress={() => router.push(a.href)}
             accessibilityRole="button"
           >
-            <View style={styles.actionIcon}>
-              <Ionicons name={action.icon} size={22} color={COLORS.primary} />
+            <View
+              style={[
+                styles.quickIcon,
+                { backgroundColor: colors.primarySoft },
+              ]}
+            >
+              <Ionicons name={a.icon} size={22} color={colors.primary} />
             </View>
-            <Text style={styles.actionTitle}>{action.title}</Text>
-            <Text style={styles.actionSubtitle}>{action.subtitle}</Text>
+            <Text style={styles.quickTitle}>{a.title}</Text>
+            <Text style={styles.quickSubtitle}>{a.subtitle}</Text>
           </Pressable>
         ))}
       </View>
+
+      {/* Explore systems */}
+      <SectionHeader
+        title="Explore your vehicle"
+        action={
+          <Pressable
+            onPress={() => router.push('/systems')}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.linkAction}>See all</Text>
+          </Pressable>
+        }
+      />
+      {systemsState.state.status === 'loading' ? (
+        <LoadingView label="Loading systems…" />
+      ) : systemsState.state.status === 'error' ? (
+        <ErrorView
+          message={systemsState.state.message}
+          onRetry={systemsState.reload}
+        />
+      ) : systems.length === 0 ? (
+        <EmptyView
+          title="No systems yet"
+          subtitle="Vehicle systems will appear here once published."
+          icon="cog-outline"
+        />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.systemRail}
+        >
+          {systems.map((s) => (
+            <Pressable
+              key={s.id}
+              style={[
+                styles.systemCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              onPress={() => router.push(`/systems/${s.id}`)}
+              accessibilityRole="button"
+            >
+              <View
+                style={[
+                  styles.systemIcon,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons name={SYSTEM_ICON} size={22} color={colors.primary} />
+              </View>
+              <Text style={styles.systemName} numberOfLines={2}>
+                {s.name}
+              </Text>
+              <Text style={styles.systemCount}>
+                {s.componentCount} part{s.componentCount === 1 ? '' : 's'}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Recommended guides */}
+      <SectionHeader
+        title="Recommended guides"
+        action={
+          <Pressable
+            onPress={() => router.push('/guides')}
+            accessibilityRole="button"
+            hitSlop={8}
+          >
+            <Text style={styles.linkAction}>Library</Text>
+          </Pressable>
+        }
+      />
+      {guidesState.state.status === 'loading' ? (
+        <LoadingView label="Loading guides…" />
+      ) : guidesState.state.status === 'error' ? (
+        <ErrorView
+          message={guidesState.state.message}
+          onRetry={guidesState.reload}
+        />
+      ) : guides.length === 0 ? (
+        <EmptyView
+          title="No guides yet"
+          subtitle="Published guides will show up here."
+          icon="book-outline"
+        />
+      ) : (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={styles.guideRail}
+        >
+          {guides.map((g) => (
+            <Pressable
+              key={g.id}
+              style={[
+                styles.guideCard,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+              ]}
+              onPress={() => router.push(`/guides/${g.id}`)}
+              accessibilityRole="button"
+            >
+              <View
+                style={[
+                  styles.guideThumb,
+                  { backgroundColor: colors.primarySoft },
+                ]}
+              >
+                <Ionicons
+                  name="document-text"
+                  size={26}
+                  color={colors.primary}
+                />
+              </View>
+              <Text style={styles.guideCategory}>{g.category}</Text>
+              <Text style={styles.guideTitle} numberOfLines={2}>
+                {g.title}
+              </Text>
+              {g.publishedAt ? (
+                <Text style={styles.guideDate}>
+                  {formatDate(g.publishedAt)}
+                </Text>
+              ) : null}
+            </Pressable>
+          ))}
+        </ScrollView>
+      )}
+
+      {/* Recent activity */}
+      {recent.length > 0 ? (
+        <>
+          <SectionHeader title="Recent activity" />
+          <View
+            style={[
+              styles.recentCard,
+              { backgroundColor: colors.surface, borderColor: colors.border },
+            ]}
+          >
+            {recent.slice(0, 5).map((item, i) => (
+              <Pressable
+                key={`${item.kind}-${item.id}`}
+                style={[
+                  styles.recentRow,
+                  i > 0 && {
+                    borderTopWidth: 1,
+                    borderTopColor: colors.border,
+                  },
+                ]}
+                onPress={() => router.push(recentHref(item))}
+                accessibilityRole="button"
+              >
+                <View
+                  style={[
+                    styles.recentIcon,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons
+                    name={
+                      item.kind === 'guide'
+                        ? 'book-outline'
+                        : 'cog-outline'
+                    }
+                    size={16}
+                    color={colors.primary}
+                  />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.recentTitle} numberOfLines={1}>
+                    {item.title}
+                  </Text>
+                  <Text style={styles.recentMeta}>
+                    {item.kind === 'guide' ? 'Guide' : 'System'}
+                    {item.subtitle ? ` · ${item.subtitle}` : ''}
+                  </Text>
+                </View>
+                <Ionicons
+                  name="chevron-forward"
+                  size={16}
+                  color={colors.placeholder}
+                />
+              </Pressable>
+            ))}
+          </View>
+        </>
+      ) : null}
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  topBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginTop: 4,
-    marginBottom: 4,
-  },
-  topBarText: { flex: 1 },
-  brand: {
-    fontSize: 24,
-    fontWeight: '800',
-    color: COLORS.primary,
-    letterSpacing: 0.3,
-  },
-  greeting: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: COLORS.muted,
-    marginTop: 2,
-  },
-  vehicleRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  vehicleIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vehicleText: { flex: 1 },
-  vehicleLabel: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: COLORS.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-  },
-  vehicleName: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: COLORS.text,
-    marginTop: 2,
-  },
-  grid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 12,
-  },
-  actionCard: {
-    flexBasis: '47%',
-    flexGrow: 1,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 16,
-    minHeight: 120,
-  },
-  actionIcon: {
-    width: 40,
-    height: 40,
-    borderRadius: 12,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 10,
-  },
-  actionTitle: { fontSize: 15, fontWeight: '800', color: COLORS.text },
-  actionSubtitle: {
-    fontSize: 12,
-    color: COLORS.muted,
-    marginTop: 3,
-    lineHeight: 16,
-  },
-});
+function greetingForHour(): string {
+  const h = new Date().getHours();
+  if (h < 12) return 'Good morning';
+  if (h < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      marginTop: 4,
+      marginBottom: 8,
+    },
+    topBarText: { flex: 1 },
+    topBarActions: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+    iconBtn: { padding: 4 },
+    brand: { fontSize: 26, fontWeight: '800', color: c.text, letterSpacing: 0.3 },
+    greeting: {
+      fontSize: 15,
+      fontWeight: '600',
+      color: c.muted,
+      marginTop: 2,
+    },
+    linkAction: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: c.primary,
+    },
+    vehicleCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.surface,
+      borderRadius: 22,
+      borderWidth: 1,
+      padding: 14,
+      gap: 14,
+      marginBottom: 4,
+    },
+    vehicleEmpty: {},
+    vehicleArt: {
+      width: 96,
+      height: 96,
+      borderRadius: 18,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'hidden',
+    },
+    vehicleArtGlow: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      borderRadius: 18,
+    },
+    vehicleInfo: { flex: 1 },
+    vehicleKicker: {
+      fontSize: 11,
+      fontWeight: '800',
+      color: c.primary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.8,
+    },
+    vehicleName: {
+      fontSize: 18,
+      fontWeight: '800',
+      color: c.text,
+      marginTop: 4,
+    },
+    vehicleMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+      marginTop: 8,
+    },
+    primaryDot: { width: 8, height: 8, borderRadius: 4 },
+    vehicleMeta: { fontSize: 12, fontWeight: '600', color: c.muted },
+    quickRow: { flexDirection: 'row', gap: 10 },
+    quickCard: {
+      flex: 1,
+      backgroundColor: c.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 14,
+      minHeight: 130,
+    },
+    quickIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 10,
+    },
+    quickTitle: { fontSize: 14, fontWeight: '800', color: c.text },
+    quickSubtitle: {
+      fontSize: 11,
+      color: c.muted,
+      marginTop: 3,
+      lineHeight: 15,
+    },
+    systemRail: { gap: 10, paddingRight: 8 },
+    systemCard: {
+      width: 132,
+      backgroundColor: c.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 14,
+      gap: 8,
+    },
+    systemIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    systemName: {
+      fontSize: 14,
+      fontWeight: '800',
+      color: c.text,
+      minHeight: 36,
+    },
+    systemCount: { fontSize: 11, fontWeight: '600', color: c.muted },
+    guideRail: { gap: 10, paddingRight: 8 },
+    guideCard: {
+      width: 168,
+      backgroundColor: c.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.border,
+      padding: 12,
+      gap: 6,
+    },
+    guideThumb: {
+      height: 84,
+      borderRadius: 12,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
+    guideCategory: {
+      fontSize: 10,
+      fontWeight: '800',
+      color: c.primary,
+      textTransform: 'uppercase',
+      letterSpacing: 0.6,
+    },
+    guideTitle: { fontSize: 14, fontWeight: '700', color: c.text, minHeight: 36 },
+    guideDate: { fontSize: 11, color: c.muted },
+    recentCard: {
+      backgroundColor: c.surface,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: c.border,
+      paddingHorizontal: 14,
+      paddingVertical: 4,
+    },
+    recentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      paddingVertical: 12,
+    },
+    recentIcon: {
+      width: 32,
+      height: 32,
+      borderRadius: 10,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    recentTitle: { fontSize: 14, fontWeight: '700', color: c.text },
+    recentMeta: { fontSize: 11, color: c.muted, marginTop: 1 },
+  });

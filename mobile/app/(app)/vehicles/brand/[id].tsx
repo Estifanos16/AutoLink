@@ -8,7 +8,7 @@ import {
   LoadingView,
   Screen,
 } from '../../../../src/components/Screen';
-import { COLORS } from '../../../../src/components/ui';
+import { useTheme, useThemedStyles, type ThemeColors } from '../../../../src/lib/theme';
 import { getBrand } from '../../../../src/features/vehicles/api';
 import { useAuth } from '../../../../src/lib/auth';
 import { useFetch } from '../../../../src/lib/useFetch';
@@ -17,6 +17,8 @@ import type { BrandDetail } from '../../../../src/lib/types';
 export default function BrandDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const preferred = user?.vehicle ?? null;
   const { state, reload } = useFetch<BrandDetail>(() => getBrand(id), [id]);
 
@@ -37,7 +39,7 @@ export default function BrandDetailScreen() {
                 <Ionicons
                   name="car-sport"
                   size={34}
-                  color={COLORS.primary}
+                  color={colors.primary}
                 />
               </View>
               <Text style={styles.heroName}>{state.data.name}</Text>
@@ -65,17 +67,26 @@ export default function BrandDetailScreen() {
                         : (model.description ?? undefined)
                     }
                     icon={
-                      <Ionicons name="car" size={20} color={COLORS.primary} />
+                      <Ionicons name="car" size={20} color={colors.primary} />
                     }
                     right={
                       isPreferred ? (
-                        <View style={styles.prefBadge}>
+                        <View
+                          style={[
+                            styles.prefBadge,
+                            { backgroundColor: colors.accentSoft },
+                          ]}
+                        >
                           <Ionicons
                             name="star"
                             size={10}
-                            color={COLORS.accent}
+                            color={colors.accent}
                           />
-                          <Text style={styles.prefBadgeText}>Yours</Text>
+                          <Text
+                            style={[styles.prefBadgeText, { color: colors.accent }]}
+                          >
+                            Yours
+                          </Text>
                         </View>
                       ) : undefined
                     }
@@ -91,36 +102,35 @@ export default function BrandDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  hero: {
-    alignItems: 'center',
-    paddingVertical: 20,
-    gap: 6,
-  },
-  heroIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: 22,
-    backgroundColor: COLORS.primarySoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 4,
-  },
-  heroName: { fontSize: 24, fontWeight: '800', color: COLORS.text },
-  heroCount: { fontSize: 13, color: COLORS.muted },
-  prefBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 3,
-    borderRadius: 999,
-    backgroundColor: COLORS.accentSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  prefBadgeText: {
-    fontSize: 11,
-    fontWeight: '800',
-    color: COLORS.accent,
-    letterSpacing: 0.3,
-  },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    hero: {
+      alignItems: 'center',
+      paddingVertical: 20,
+      gap: 6,
+    },
+    heroIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: 22,
+      backgroundColor: c.primarySoft,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 4,
+    },
+    heroName: { fontSize: 24, fontWeight: '800', color: c.text },
+    heroCount: { fontSize: 13, color: c.muted },
+    prefBadge: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+      borderRadius: 999,
+      paddingHorizontal: 10,
+      paddingVertical: 4,
+    },
+    prefBadgeText: {
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 0.3,
+    },
+  });

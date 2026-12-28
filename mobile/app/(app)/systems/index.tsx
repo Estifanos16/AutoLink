@@ -2,6 +2,7 @@ import { router, Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import {
   FlatList,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,17 +12,21 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   EmptyView,
   ErrorView,
-  ListItem,
   LoadingView,
   Screen,
   SearchInput,
 } from '../../../src/components/Screen';
-import { Chip, COLORS } from '../../../src/components/ui';
+import { Chip } from '../../../src/components/ui';
 import {
   listSystemCategories,
   listSystems,
 } from '../../../src/features/systems/api';
 import { useFetch } from '../../../src/lib/useFetch';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 import type { Paginated, VehicleSystem } from '../../../src/lib/types';
 
 const PAGE_SIZE = 20;
@@ -33,7 +38,30 @@ interface ExtraState {
   totalPages: number;
 }
 
+const SYSTEM_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
+  engine: 'flame-outline',
+  transmission: 'git-branch-outline',
+  brake: 'disc-outline',
+  braking: 'disc-outline',
+  electrical: 'flash-outline',
+  cooling: 'water-outline',
+  suspension: 'resize-outline',
+  steering: 'navigate-outline',
+  fuel: 'water-outline',
+  exhaust: 'cloud-outline',
+};
+
+function iconFor(name: string, category: string | null) {
+  const key = `${name} ${category ?? ''}`.toLowerCase();
+  for (const [k, icon] of Object.entries(SYSTEM_ICONS)) {
+    if (key.includes(k)) return icon;
+  }
+  return 'cog-outline' as const;
+}
+
 export default function SystemsScreen() {
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [category, setCategory] = useState<string | undefined>(undefined);
@@ -104,8 +132,14 @@ export default function SystemsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Systems' }} />
+      <Stack.Screen options={{ title: 'Systems', headerShown: false }} />
       <Screen scroll={false}>
+        <View style={styles.header}>
+          <Text style={styles.title}>Vehicle Systems</Text>
+          <Text style={styles.subtitle}>
+            Learn how every part of your car works.
+          </Text>
+        </View>
         <View style={styles.controls}>
           <SearchInput
             placeholder="Search systems…"
@@ -160,6 +194,8 @@ export default function SystemsScreen() {
           <FlatList
             data={systems}
             keyExtractor={(s) => s.id}
+            numColumns={2}
+            columnWrapperStyle={styles.row}
             contentContainerStyle={styles.list}
             onEndReached={loadMore}
             onEndReachedThreshold={0.4}
@@ -169,25 +205,44 @@ export default function SystemsScreen() {
               ) : undefined
             }
             renderItem={({ item }) => (
-              <ListItem
-                title={item.name}
-                subtitle={item.description ?? item.category ?? undefined}
-                icon={
-                  <Ionicons
-                    name="cog-outline"
-                    size={20}
-                    color={COLORS.primary}
-                  />
-                }
-                right={
-                  item.category ? (
-                    <View style={styles.tag}>
-                      <Text style={styles.tagText}>{item.category}</Text>
-                    </View>
-                  ) : undefined
-                }
+              <Pressable
+                style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
                 onPress={() => router.push(`/systems/${item.id}`)}
-              />
+                accessibilityRole="button"
+                accessibilityLabel={`Open ${item.name} system`}
+              >
+                <View
+                  style={[
+                    styles.cardIcon,
+                    { backgroundColor: colors.primarySoft },
+                  ]}
+                >
+                  <Ionicons
+                    name={iconFor(item.name, item.category)}
+                    size={26}
+                    color={colors.primary}
+                  />
+                </View>
+                <Text style={styles.cardTitle} numberOfLines={2}>
+                  {item.name}
+                </Text>
+                {item.description ? (
+                  <Text style={styles.cardDesc} numberOfLines={2}>
+                    {item.description}
+                  </Text>
+                ) : null}
+                <View style={styles.cardFooter}>
+                  <Text style={styles.cardCount}>
+                    {item.componentCount} part
+                    {item.componentCount === 1 ? '' : 's'}
+                  </Text>
+                  {item.category ? (
+                    <Text style={[styles.cardCategory, { color: colors.primary }]} numberOfLines={1}>
+                      {item.category}
+                    </Text>
+                  ) : null}
+                </View>
+              </Pressable>
             )}
           />
         ) : null}
@@ -196,16 +251,40 @@ export default function SystemsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  controls: { padding: 16, paddingBottom: 8, gap: 10 },
-  chips: { gap: 8, paddingRight: 16 },
-  count: { fontSize: 12, color: COLORS.muted, paddingHorizontal: 4 },
-  list: { padding: 16, gap: 10, paddingBottom: 32 },
-  tag: {
-    borderRadius: 999,
-    backgroundColor: '#eef2ff',
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  tagText: { fontSize: 11, fontWeight: '700', color: '#4338ca' },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 4 },
+    title: { fontSize: 26, fontWeight: '800', color: c.text },
+    subtitle: { fontSize: 14, color: c.muted, marginTop: 4 },
+    controls: { paddingHorizontal: 16, paddingBottom: 8, gap: 10 },
+    chips: { gap: 8, paddingRight: 16 },
+    count: { fontSize: 12, color: c.muted, paddingHorizontal: 4 },
+    list: { paddingHorizontal: 16, paddingBottom: 32, gap: 10 },
+    row: { gap: 10 },
+    card: {
+      flex: 1,
+      borderRadius: 18,
+      borderWidth: 1,
+      padding: 14,
+      gap: 8,
+      minHeight: 150,
+    },
+    cardIcon: {
+      width: 44,
+      height: 44,
+      borderRadius: 14,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cardTitle: { fontSize: 15, fontWeight: '800', color: c.text, minHeight: 38 },
+    cardDesc: { fontSize: 12, color: c.muted, lineHeight: 17, flex: 1 },
+    cardFooter: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
+      marginTop: 'auto',
+    },
+    cardCount: { fontSize: 11, fontWeight: '700', color: c.muted },
+    cardCategory: { fontSize: 11, fontWeight: '800', flexShrink: 1 },
+  });

@@ -1,81 +1,50 @@
 import { Ionicons } from '@expo/vector-icons';
-import { router, Tabs } from 'expo-router';
-import { Pressable } from 'react-native';
-import { COLORS } from '../../src/components/ui';
+import { Tabs } from 'expo-router';
+import { useTheme } from '../../src/lib/theme';
 
-const ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
-  index: 'home',
-  vehicles: 'car-sport',
-  systems: 'cog',
-  guides: 'book',
-  assistance: 'construct',
-  profile: 'person',
+const ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
+  index: { active: 'home', inactive: 'home-outline' },
+  vehicles: { active: 'car-sport', inactive: 'car-sport-outline' },
+  systems: { active: 'cog', inactive: 'cog-outline' },
+  guides: { active: 'book', inactive: 'book-outline' },
+  profile: { active: 'person', inactive: 'person-outline' },
 };
 
 export default function AppLayout() {
+  const { colors } = useTheme();
   return (
     <Tabs
-      screenOptions={({ route }) => ({
-        headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: '#94a3b8',
-        tabBarStyle: {
-          backgroundColor: '#fff',
-          borderTopColor: COLORS.border,
-          height: 62,
-          paddingTop: 6,
-          paddingBottom: 8,
-        },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
-        tabBarIcon: ({ color, size, focused }) => (
-          <Ionicons
-            name={
-              focused
-                ? (ICONS[route.name] ?? 'ellipse')
-                : (({
-                    index: 'home-outline',
-                    vehicles: 'car-sport-outline',
-                    systems: 'cog-outline',
-                    guides: 'book-outline',
-                    assistance: 'construct-outline',
-                    profile: 'person-outline',
-                  } as Record<string, keyof typeof Ionicons.glyphMap>)[
-                    route.name
-                  ] ?? 'ellipse')
-            }
-            size={size}
-            color={color as string}
-          />
-        ),
-      })}
+      screenOptions={({ route }) => {
+        const icons = ICONS[route.name] ?? ICONS.index;
+        return {
+          headerShown: false,
+          tabBarActiveTintColor: colors.primary,
+          tabBarInactiveTintColor: colors.placeholder,
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.border,
+            height: 64,
+            paddingTop: 6,
+            paddingBottom: 10,
+          },
+          tabBarLabelStyle: { fontSize: 11, fontWeight: '700' },
+          tabBarIcon: ({ color, size, focused }) => (
+            <Ionicons
+              name={focused ? icons.active : icons.inactive}
+              size={size}
+              color={color as string}
+            />
+          ),
+        };
+      }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="vehicles" options={{ title: 'Vehicles' }} />
+      <Tabs.Screen name="vehicles" options={{ title: 'Garage' }} />
       <Tabs.Screen name="systems" options={{ title: 'Systems' }} />
       <Tabs.Screen name="guides" options={{ title: 'Guides' }} />
-      <Tabs.Screen name="assistance" options={{ title: 'Assistance' }} />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          href: null,
-          headerShown: true,
-          headerStyle: { backgroundColor: '#fff' },
-          headerTitleStyle: { fontWeight: '800', color: COLORS.text },
-          headerShadowVisible: false,
-          headerLeft: () => (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={10}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-              style={{ marginLeft: 8 }}
-            >
-              <Ionicons name="chevron-back" size={26} color={COLORS.primary} />
-            </Pressable>
-          ),
-        }}
-      />
+      <Tabs.Screen name="assistance" options={{ href: null }} />
+      <Tabs.Screen name="notifications" options={{ href: null }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
