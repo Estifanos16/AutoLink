@@ -2,14 +2,21 @@ import { router, Stack } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, COLORS, FormError, Input } from '../../../src/components/ui';
-import { RADIUS, Screen } from '../../../src/components/Screen';
+import { Button, FormError, Input, RADIUS } from '../../../src/components/ui';
+import { Screen } from '../../../src/components/Screen';
 import { createAssistanceRequest } from '../../../src/features/assistance/api';
 import { useAuth } from '../../../src/lib/auth';
 import { validateAssistanceDescription } from '../../../src/lib/validation';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../../src/lib/theme';
 
 export default function NewAssistanceScreen() {
   const { token } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
@@ -39,9 +46,20 @@ export default function NewAssistanceScreen() {
     <>
       <Stack.Screen options={{ title: 'Request assistance' }} />
       <Screen>
-        <View style={styles.introCard}>
-          <View style={styles.introIcon}>
-            <Ionicons name="construct" size={26} color={COLORS.accent} />
+        <Text style={styles.pageTitle}>Request assistance</Text>
+        <View
+          style={[
+            styles.introCard,
+            { backgroundColor: colors.surface, borderColor: colors.border },
+          ]}
+        >
+          <View
+            style={[
+              styles.introIcon,
+              { backgroundColor: colors.primarySoft },
+            ]}
+          >
+            <Ionicons name="construct" size={26} color={colors.primary} />
           </View>
           <Text style={styles.introTitle}>Describe the problem</Text>
           <Text style={styles.introText}>
@@ -70,32 +88,31 @@ export default function NewAssistanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  introCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: 18,
-    alignItems: 'center',
-    gap: 8,
-    marginBottom: 4,
-  },
-  introIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
-    backgroundColor: COLORS.accentSoft,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  introTitle: { fontSize: 16, fontWeight: '800', color: COLORS.text },
-  introText: {
-    fontSize: 13,
-    color: COLORS.muted,
-    textAlign: 'center',
-    lineHeight: 19,
-  },
-  multiline: { minHeight: 140, paddingTop: 12 },
-  hint: { fontSize: 13, color: COLORS.muted, marginTop: -6, marginBottom: 16 },
-});
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
+    pageTitle: { fontSize: 26, fontWeight: '800', color: c.text, marginBottom: 4 },
+    introCard: {
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      padding: 18,
+      alignItems: 'center',
+      gap: 8,
+      marginBottom: 4,
+    },
+    introIcon: {
+      width: 52,
+      height: 52,
+      borderRadius: 16,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    introTitle: { fontSize: 16, fontWeight: '800', color: c.text },
+    introText: {
+      fontSize: 13,
+      color: c.muted,
+      textAlign: 'center',
+      lineHeight: 19,
+    },
+    multiline: { minHeight: 140, paddingTop: 12 },
+    hint: { fontSize: 13, color: c.muted, marginTop: -6, marginBottom: 16 },
+  });

@@ -2,15 +2,22 @@ import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Button, COLORS, FormError, Input } from '../../src/components/ui';
+import { Button, FormError, Input } from '../../src/components/ui';
 import { VehiclePicker } from '../../src/components/VehiclePicker';
 import { AuthScaffold } from '../../src/features/auth/AuthScaffold';
 import { useAuth } from '../../src/lib/auth';
+import {
+  useTheme,
+  useThemedStyles,
+  type ThemeColors,
+} from '../../src/lib/theme';
 import type { VehicleModel } from '../../src/lib/types';
 import { validateRegister, type FieldErrors } from '../../src/lib/validation';
 
 export default function RegisterScreen() {
   const { register } = useAuth();
+  const { colors } = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -120,7 +127,7 @@ export default function RegisterScreen() {
         <Ionicons
           name="car-sport"
           size={20}
-          color={vehicle ? COLORS.primary : COLORS.muted}
+          color={vehicle ? colors.primary : colors.muted}
         />
         <Text
           style={[styles.vehicleText, !vehicle && styles.vehiclePlaceholder]}
@@ -137,10 +144,10 @@ export default function RegisterScreen() {
             accessibilityRole="button"
             accessibilityLabel="Clear vehicle selection"
           >
-            <Ionicons name="close-circle" size={20} color={COLORS.muted} />
+            <Ionicons name="close-circle" size={20} color={colors.muted} />
           </Pressable>
         ) : (
-          <Ionicons name="chevron-forward" size={18} color="#cbd5e1" />
+          <Ionicons name="chevron-forward" size={18} color={colors.placeholder} />
         )}
       </Pressable>
       {errors.vehicle ? (
@@ -164,11 +171,12 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (c: ThemeColors) =>
+  StyleSheet.create({
   vehicleLabel: {
     fontSize: 13,
     fontWeight: '700',
-    color: COLORS.text,
+    color: c.text,
     marginBottom: 6,
     letterSpacing: 0.2,
   },
@@ -177,24 +185,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
     borderWidth: 1,
-    borderColor: COLORS.border,
+    borderColor: c.border,
     borderRadius: 10,
     paddingHorizontal: 14,
     paddingVertical: 13,
-    backgroundColor: COLORS.surface,
+    backgroundColor: c.surface,
     marginBottom: 4,
   },
-  vehicleError: { borderColor: COLORS.danger },
-  vehicleText: { flex: 1, fontSize: 16, fontWeight: '600', color: COLORS.text },
-  vehiclePlaceholder: { color: COLORS.muted, fontWeight: '500' },
+  vehicleError: { borderColor: c.danger },
+  vehicleText: { flex: 1, fontSize: 16, fontWeight: '600', color: c.text },
+  vehiclePlaceholder: { color: c.muted, fontWeight: '500' },
   vehicleErrorText: {
-    color: COLORS.danger,
+    color: c.danger,
     fontSize: 13,
     marginTop: 4,
     marginBottom: 10,
     fontWeight: '500',
   },
   link: { marginTop: 16, alignSelf: 'center' },
-  linkText: { color: COLORS.muted, fontSize: 14 },
-  linkBold: { color: COLORS.primary, fontWeight: '700' },
+  linkText: { color: c.muted, fontSize: 14 },
+  linkBold: { color: c.primary, fontWeight: '700' },
 });

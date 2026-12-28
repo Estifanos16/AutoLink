@@ -1,15 +1,17 @@
 import { Stack } from 'expo-router';
-import { COLORS } from '../../../src/components/ui';
+import { useTheme } from '../../../src/lib/theme';
 
 export default function AssistanceLayout() {
+  const { colors } = useTheme();
   return (
     <Stack
       screenOptions={{
         headerShown: true,
-        headerStyle: { backgroundColor: '#fff' },
-        headerTitleStyle: { fontWeight: '800', color: COLORS.text },
+        headerStyle: { backgroundColor: colors.surface },
+        headerTitleStyle: { fontWeight: '800', color: colors.text },
         headerShadowVisible: false,
-        headerTintColor: COLORS.primary,
+        headerTintColor: colors.primary,
+        contentStyle: { backgroundColor: colors.background },
       }}
     />
   );
