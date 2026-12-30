@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import type { Configuration, Generation, Paged } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
+import { useI18n } from '@/lib/i18n';
 
 interface ModelOption {
   id: string;
@@ -15,6 +16,7 @@ const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
 
 export default function VehicleDataPage() {
   const api = useApi();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'generations' | 'configurations'>('generations');
   const [models, setModels] = useState<ModelOption[]>([]);
   const [modelFilter, setModelFilter] = useState('');
@@ -63,9 +65,9 @@ export default function VehicleDataPage() {
       setGenModelId((p) => p || m.data[0]?.id || '');
       setCfgModelId((p) => p || m.data[0]?.id || '');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load');
+      setError(e instanceof Error ? e.message : t('common.failedToLoad'));
     }
-  }, [api, modelFilter]);
+  }, [api, modelFilter, t]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 200);
@@ -80,7 +82,7 @@ export default function VehicleDataPage() {
       setNotice(okMessage);
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
@@ -89,13 +91,13 @@ export default function VehicleDataPage() {
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-slate-500">Generations and technical configurations.</p>
+        <p className="text-sm text-slate-500">{t('vehicleData.subtitle')}</p>
         <select
           value={modelFilter}
           onChange={(e) => setModelFilter(e.target.value)}
           className={inputCls}
         >
-          <option value="">All models</option>
+          <option value="">{t('vehicleData.allModels')}</option>
           {models.map((m) => (
             <option key={m.id} value={m.id}>
               {m.brand.name} {m.name}
@@ -105,15 +107,15 @@ export default function VehicleDataPage() {
       </div>
 
       <div className="mt-4 flex gap-2">
-        {(['generations', 'configurations'] as const).map((t) => (
+        {(['generations', 'configurations'] as const).map((tabId) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={tabId}
+            onClick={() => setTab(tabId)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
+              tab === tabId ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
             }`}
           >
-            {t === 'generations' ? 'Generations' : 'Configurations'}
+            {tabId === 'generations' ? t('vehicleData.generations') : t('vehicleData.configurations')}
           </button>
         ))}
       </div>
@@ -139,7 +141,7 @@ export default function VehicleDataPage() {
                       yearEnd: num(genYearEnd),
                     },
                   }),
-                'Generation created',
+                t('vehicleData.generationCreated'),
               ).then(() => {
                 setGenName('');
                 setGenChassis('');
@@ -155,23 +157,23 @@ export default function VehicleDataPage() {
                 </option>
               ))}
             </select>
-            <input value={genName} onChange={(e) => setGenName(e.target.value)} placeholder="Generation name" required className={`${inputCls} w-48`} />
-            <input value={genChassis} onChange={(e) => setGenChassis(e.target.value)} placeholder="Chassis code" className={`${inputCls} w-36`} />
-            <input value={genYearStart} onChange={(e) => setGenYearStart(e.target.value)} placeholder="Start year" className={`${inputCls} w-24`} />
-            <input value={genYearEnd} onChange={(e) => setGenYearEnd(e.target.value)} placeholder="End year" className={`${inputCls} w-24`} />
-            <button className={btnCls}>Add generation</button>
+            <input value={genName} onChange={(e) => setGenName(e.target.value)} placeholder={t('vehicleData.generationName')} required className={`${inputCls} w-48`} />
+            <input value={genChassis} onChange={(e) => setGenChassis(e.target.value)} placeholder={t('vehicleData.chassisCode')} className={`${inputCls} w-36`} />
+            <input value={genYearStart} onChange={(e) => setGenYearStart(e.target.value)} placeholder={t('vehicleData.startYear')} className={`${inputCls} w-24`} />
+            <input value={genYearEnd} onChange={(e) => setGenYearEnd(e.target.value)} placeholder={t('vehicleData.endYear')} className={`${inputCls} w-24`} />
+            <button className={btnCls}>{t('vehicleData.addGeneration')}</button>
           </form>
 
           <div className="mt-4 overflow-x-auto card shadow-sm">
             <table className="w-full min-w-[720px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Model</th>
-                  <th className="px-4 py-3">Chassis</th>
-                  <th className="px-4 py-3">Years</th>
-                  <th className="px-4 py-3">Configs</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{t('common.name')}</th>
+                  <th className="px-4 py-3">{t('vehicles.model')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.chassis')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.years')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.configs')}</th>
+                  <th className="px-4 py-3">{t('common.status')}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -186,24 +188,24 @@ export default function VehicleDataPage() {
                     </td>
                     <td className="px-4 py-3 text-slate-600">{g.configurationCount}</td>
                     <td className="px-4 py-3">
-                      <span className={badgeCls(g.isActive)}>{g.isActive ? 'Active' : 'Inactive'}</span>
+                      <span className={badgeCls(g.isActive)}>{g.isActive ? t('common.active') : t('common.inactive')}</span>
                     </td>
                     <td className="space-x-2 px-4 py-3 text-right">
                       <button
                         onClick={() =>
                           void run(
                             () => api(`admin/vehicles/generations/${g.id}`, { method: 'PATCH', body: { isActive: !g.isActive } }),
-                            `Generation ${g.isActive ? 'deactivated' : 'activated'}`,
+                            g.isActive ? t('vehicleData.generationDeactivated') : t('vehicleData.generationActivated'),
                           )
                         }
                         className={btnGhostCls}
                       >
-                        {g.isActive ? 'Deactivate' : 'Activate'}
+                        {g.isActive ? t('common.deactivate') : t('common.activate')}
                       </button>
                       <button
                         onClick={() => {
-                          if (window.confirm(`Delete generation "${g.name}"?`)) {
-                            void run(() => api(`admin/vehicles/generations/${g.id}`, { method: 'DELETE' }), 'Generation deleted');
+                          if (window.confirm(t('vehicleData.deleteGenerationConfirm', { name: g.name }))) {
+                            void run(() => api(`admin/vehicles/generations/${g.id}`, { method: 'DELETE' }), t('vehicleData.generationDeleted'));
                           }
                         }}
                         className="rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
@@ -215,7 +217,7 @@ export default function VehicleDataPage() {
                 ))}
                 {generations.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-6 text-center text-slate-500">No generations yet.</td>
+                    <td colSpan={7} className="px-4 py-6 text-center text-slate-500">{t('vehicleData.noGenerations')}</td>
                   </tr>
                 )}
               </tbody>
@@ -249,7 +251,7 @@ export default function VehicleDataPage() {
                       yearEnd: num(cfgYearEnd),
                     },
                   }),
-                'Configuration created',
+                t('vehicleData.configurationCreated'),
               ).then(() => {
                 setCfgName('');
                 setCfgEngineType('');
@@ -272,35 +274,35 @@ export default function VehicleDataPage() {
               ))}
             </select>
             <select value={cfgGenerationId} onChange={(e) => setCfgGenerationId(e.target.value)} className={inputCls}>
-              <option value="">No generation</option>
+              <option value="">{t('vehicleData.noGeneration')}</option>
               {modelGenerations.map((g) => (
                 <option key={g.id} value={g.id}>{g.name}</option>
               ))}
             </select>
-            <input value={cfgName} onChange={(e) => setCfgName(e.target.value)} placeholder="Config name (e.g. 2.0L Turbo)" required className={`${inputCls} w-48`} />
-            <input value={cfgEngineType} onChange={(e) => setCfgEngineType(e.target.value)} placeholder="Engine type" className={`${inputCls} w-28`} />
-            <input value={cfgFuelType} onChange={(e) => setCfgFuelType(e.target.value)} placeholder="Fuel" className={`${inputCls} w-24`} />
+            <input value={cfgName} onChange={(e) => setCfgName(e.target.value)} placeholder={t('vehicleData.configName')} required className={`${inputCls} w-48`} />
+            <input value={cfgEngineType} onChange={(e) => setCfgEngineType(e.target.value)} placeholder={t('vehicleData.engineType')} className={`${inputCls} w-28`} />
+            <input value={cfgFuelType} onChange={(e) => setCfgFuelType(e.target.value)} placeholder={t('vehicleData.fuel')} className={`${inputCls} w-24`} />
             <input value={cfgDisplacement} onChange={(e) => setCfgDisplacement(e.target.value)} placeholder="cc" className={`${inputCls} w-20`} />
             <input value={cfgCylinders} onChange={(e) => setCfgCylinders(e.target.value)} placeholder="Cyl" className={`${inputCls} w-16`} />
             <input value={cfgHorsepower} onChange={(e) => setCfgHorsepower(e.target.value)} placeholder="HP" className={`${inputCls} w-16`} />
-            <input value={cfgTransmission} onChange={(e) => setCfgTransmission(e.target.value)} placeholder="Transmission" className={`${inputCls} w-28`} />
-            <input value={cfgDrivetrain} onChange={(e) => setCfgDrivetrain(e.target.value)} placeholder="Drivetrain" className={`${inputCls} w-24`} />
-            <input value={cfgYearStart} onChange={(e) => setCfgYearStart(e.target.value)} placeholder="Start" className={`${inputCls} w-20`} />
-            <input value={cfgYearEnd} onChange={(e) => setCfgYearEnd(e.target.value)} placeholder="End" className={`${inputCls} w-20`} />
-            <button className={btnCls}>Add configuration</button>
+            <input value={cfgTransmission} onChange={(e) => setCfgTransmission(e.target.value)} placeholder={t('vehicleData.transmission')} className={`${inputCls} w-28`} />
+            <input value={cfgDrivetrain} onChange={(e) => setCfgDrivetrain(e.target.value)} placeholder={t('vehicleData.drivetrain')} className={`${inputCls} w-24`} />
+            <input value={cfgYearStart} onChange={(e) => setCfgYearStart(e.target.value)} placeholder={t('vehicleData.start')} className={`${inputCls} w-20`} />
+            <input value={cfgYearEnd} onChange={(e) => setCfgYearEnd(e.target.value)} placeholder={t('vehicleData.end')} className={`${inputCls} w-20`} />
+            <button className={btnCls}>{t('vehicleData.addConfiguration')}</button>
           </form>
 
           <div className="mt-4 overflow-x-auto card shadow-sm">
             <table className="w-full min-w-[720px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Model</th>
-                  <th className="px-4 py-3">Generation</th>
-                  <th className="px-4 py-3">Engine</th>
-                  <th className="px-4 py-3">Power</th>
-                  <th className="px-4 py-3">Transmission</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{t('common.name')}</th>
+                  <th className="px-4 py-3">{t('vehicles.model')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.generation')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.engine')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.power')}</th>
+                  <th className="px-4 py-3">{t('vehicleData.transmission')}</th>
+                  <th className="px-4 py-3">{t('common.status')}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -316,24 +318,24 @@ export default function VehicleDataPage() {
                     <td className="px-4 py-3 text-slate-600">{c.horsepower ? `${c.horsepower} hp` : '—'}</td>
                     <td className="px-4 py-3 text-slate-600">{c.transmission ?? '—'}</td>
                     <td className="px-4 py-3">
-                      <span className={badgeCls(c.isActive)}>{c.isActive ? 'Active' : 'Inactive'}</span>
+                      <span className={badgeCls(c.isActive)}>{c.isActive ? t('common.active') : t('common.inactive')}</span>
                     </td>
                     <td className="space-x-2 px-4 py-3 text-right">
                       <button
                         onClick={() =>
                           void run(
                             () => api(`admin/vehicles/configurations/${c.id}`, { method: 'PATCH', body: { isActive: !c.isActive } }),
-                            `Configuration ${c.isActive ? 'deactivated' : 'activated'}`,
+                            c.isActive ? t('vehicleData.configurationDeactivated') : t('vehicleData.configurationActivated'),
                           )
                         }
                         className={btnGhostCls}
                       >
-                        {c.isActive ? 'Deactivate' : 'Activate'}
+                        {c.isActive ? t('common.deactivate') : t('common.activate')}
                       </button>
                       <button
                         onClick={() => {
-                          if (window.confirm(`Delete configuration "${c.name}"?`)) {
-                            void run(() => api(`admin/vehicles/configurations/${c.id}`, { method: 'DELETE' }), 'Configuration deleted');
+                          if (window.confirm(t('vehicleData.deleteConfigurationConfirm', { name: c.name }))) {
+                            void run(() => api(`admin/vehicles/configurations/${c.id}`, { method: 'DELETE' }), t('vehicleData.configurationDeleted'));
                           }
                         }}
                         className="rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
@@ -345,7 +347,7 @@ export default function VehicleDataPage() {
                 ))}
                 {configurations.length === 0 && (
                   <tr>
-                    <td colSpan={8} className="px-4 py-6 text-center text-slate-500">No configurations yet.</td>
+                    <td colSpan={8} className="px-4 py-6 text-center text-slate-500">{t('vehicleData.noConfigurations')}</td>
                   </tr>
                 )}
               </tbody>
