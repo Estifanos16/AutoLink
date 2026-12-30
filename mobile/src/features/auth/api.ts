@@ -7,6 +7,7 @@ export interface RegisterInput {
   email?: string;
   phone?: string;
   vehicleModelId: string;
+  preferredLanguage?: 'en' | 'am';
 }
 
 export function registerDriver(input: RegisterInput): Promise<AuthResponse> {

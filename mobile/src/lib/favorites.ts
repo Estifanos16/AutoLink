@@ -16,6 +16,8 @@ export interface FavoriteGuide {
   summary: string | null;
   category: string;
   publishedAt: string | null;
+  /** Language the snapshot was taken in; used to detect stale translations. */
+  language?: 'en' | 'am';
 }
 
 const keyFor = (userId: string) => `autolink.favorites.${userId}`;
@@ -28,6 +30,7 @@ function toSnapshot(guide: FavoriteGuide): FavoriteGuide {
     summary: guide.summary,
     category: guide.category,
     publishedAt: guide.publishedAt,
+    ...(guide.language ? { language: guide.language } : {}),
   };
 }
 
@@ -38,7 +41,10 @@ function isFavoriteGuide(value: unknown): value is FavoriteGuide {
     typeof v.id === 'string' &&
     typeof v.title === 'string' &&
     typeof v.slug === 'string' &&
-    typeof v.category === 'string'
+    typeof v.category === 'string' &&
+    (v.language === undefined ||
+      v.language === 'en' ||
+      v.language === 'am')
   );
 }
 
