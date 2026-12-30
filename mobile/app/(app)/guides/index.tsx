@@ -30,7 +30,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../../../src/lib/theme';
-import type { Guide, Paginated } from '../../../src/lib/types';
+import type { CategoryOption, Guide, Paginated } from '../../../src/lib/types';
 
 const PAGE_SIZE = 20;
 
@@ -69,9 +69,9 @@ export default function GuidesScreen() {
     lang: language,
   };
 
-  const categoriesState = useFetch<{ data: string[] }>(
-    () => listGuideCategories(),
-    [],
+  const categoriesState = useFetch<{ data: CategoryOption[] }>(
+    () => listGuideCategories(language),
+    [language],
   );
   const categories =
     categoriesState.state.status === 'success'
@@ -185,10 +185,10 @@ export default function GuidesScreen() {
               />
               {categories.map((c) => (
                 <Chip
-                  key={c}
-                  label={c}
-                  active={category === c}
-                  onPress={() => setCategory(c)}
+                  key={c.value}
+                  label={c.label}
+                  active={category === c.value}
+                  onPress={() => setCategory(c.value)}
                 />
               ))}
             </ScrollView>

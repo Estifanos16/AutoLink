@@ -28,7 +28,11 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../../../src/lib/theme';
-import type { Paginated, VehicleSystem } from '../../../src/lib/types';
+import type {
+  CategoryOption,
+  Paginated,
+  VehicleSystem,
+} from '../../../src/lib/types';
 
 const PAGE_SIZE = 20;
 
@@ -88,9 +92,9 @@ export default function SystemsScreen() {
     lang: language,
   };
 
-  const categoriesState = useFetch<{ data: string[] }>(
-    () => listSystemCategories(),
-    [],
+  const categoriesState = useFetch<{ data: CategoryOption[] }>(
+    () => listSystemCategories(language),
+    [language],
   );
   const categories =
     categoriesState.state.status === 'success'
@@ -162,10 +166,10 @@ export default function SystemsScreen() {
               />
               {categories.map((c) => (
                 <Chip
-                  key={c}
-                  label={c}
-                  active={category === c}
-                  onPress={() => setCategory(c)}
+                  key={c.value}
+                  label={c.label}
+                  active={category === c.value}
+                  onPress={() => setCategory(c.value)}
                 />
               ))}
             </ScrollView>
@@ -221,7 +225,7 @@ export default function SystemsScreen() {
                   ]}
                 >
                   <Ionicons
-                    name={iconFor(item.name, item.category)}
+                    name={iconFor(item.name, item.categoryKey ?? item.category)}
                     size={26}
                     color={colors.primary}
                   />

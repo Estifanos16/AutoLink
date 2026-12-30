@@ -114,12 +114,23 @@ export interface LocalizedMeta {
   availableLanguages?: ('en' | 'am')[];
 }
 
+/** Selectable category option: `value` is the canonical English filter key. */
+export interface CategoryOption {
+  value: string;
+  label: string;
+  /** Language the label was resolved from (may differ from the UI language). */
+  language?: 'en' | 'am';
+}
+
 export interface VehicleSystem extends LocalizedMeta {
   id: string;
   name: string;
   slug: string;
   description: string | null;
+  /** Category display label in the resolved language. */
   category: string | null;
+  /** Canonical English category value used for filtering. */
+  categoryKey?: string | null;
   isActive: boolean;
   componentCount: number;
   createdAt: string;
@@ -209,7 +220,10 @@ export interface GuideVehicleLink extends LocalizedMeta {
   title: string;
   slug: string;
   summary: string | null;
+  /** Category display label in the resolved language. */
   category: string;
+  /** Canonical English category value. */
+  categoryKey?: string;
   publishedAt: string | null;
 }
 
@@ -238,7 +252,10 @@ export interface Guide extends LocalizedMeta {
   slug: string;
   summary: string | null;
   content: string;
+  /** Category display label in the resolved language. */
   category: string;
+  /** Canonical English category value. */
+  categoryKey?: string;
   isPublished: boolean;
   publishedAt: string | null;
   authorId: string | null;

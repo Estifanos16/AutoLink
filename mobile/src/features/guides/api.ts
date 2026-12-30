@@ -1,6 +1,6 @@
 import { apiRequest } from '../../lib/api';
 import type { LanguageCode } from '../../lib/i18n';
-import type { Guide, Paginated } from '../../lib/types';
+import type { CategoryOption, Guide, Paginated } from '../../lib/types';
 
 interface GuideQuery {
   page?: number;
@@ -31,6 +31,7 @@ export function getGuide(id: string, lang?: LanguageCode) {
   );
 }
 
-export function listGuideCategories() {
-  return apiRequest<{ data: string[] }>('/guides/categories');
+export function listGuideCategories(lang?: LanguageCode) {
+  const qs = lang ? `?lang=${lang}` : '';
+  return apiRequest<{ data: CategoryOption[] }>(`/guides/categories${qs}`);
 }

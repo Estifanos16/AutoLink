@@ -1,6 +1,7 @@
 import { apiRequest } from '../../lib/api';
 import type { LanguageCode } from '../../lib/i18n';
 import type {
+  CategoryOption,
   MaintenanceProcedure,
   Paginated,
   SystemDetail,
@@ -33,8 +34,11 @@ export function listSystems(params: SystemQuery = {}) {
   );
 }
 
-export function listSystemCategories() {
-  return apiRequest<{ data: string[] }>('/knowledge/systems/categories');
+export function listSystemCategories(lang?: LanguageCode) {
+  const qs = lang ? `?lang=${lang}` : '';
+  return apiRequest<{ data: CategoryOption[] }>(
+    `/knowledge/systems/categories${qs}`,
+  );
 }
 
 export function getSystem(id: string, lang?: LanguageCode) {
