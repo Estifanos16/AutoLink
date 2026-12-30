@@ -378,7 +378,6 @@ model VehicleSystemTranslation {
   language    String
   name        String?
   description String?
-  category    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -471,5 +470,24 @@ model MediaAssetTranslation {
   media MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
 
   @@unique([mediaId, language])
+  @@index([language])
+}
+
+// Category labels are shared classifications, not per-record content, so
+// their translations live here keyed by the canonical English category
+// string stored on VehicleSystem.category / Guide.category.
+// `scope` is 'system' or 'guide'; `language` follows the same registry as
+// entity translations ('en' rows may act as managed-category markers).
+model KnowledgeCategoryTranslation {
+  id        String   @id @default(uuid()) @db.Uuid
+  scope     String
+  category  String
+  language  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([scope, category, language])
+  @@index([scope, category])
   @@index([language])
 }
