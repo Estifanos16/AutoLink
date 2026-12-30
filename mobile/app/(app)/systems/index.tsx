@@ -22,6 +22,7 @@ import {
   listSystems,
 } from '../../../src/features/systems/api';
 import { useFetch } from '../../../src/lib/useFetch';
+import { useI18n } from '../../../src/lib/i18n';
 import {
   useTheme,
   useThemedStyles,
@@ -61,6 +62,7 @@ function iconFor(name: string, category: string | null) {
 
 export default function SystemsScreen() {
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -78,11 +80,12 @@ export default function SystemsScreen() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const queryKey = `${debouncedSearch}|${category ?? ''}`;
+  const queryKey = `${debouncedSearch}|${category ?? ''}|${language}`;
   const query = {
     pageSize: PAGE_SIZE,
     search: debouncedSearch || undefined,
     category,
+    lang: language,
   };
 
   const categoriesState = useFetch<{ data: string[] }>(
@@ -132,17 +135,17 @@ export default function SystemsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Systems', headerShown: false }} />
+      <Stack.Screen options={{ title: t('tabs.systems'), headerShown: false }} />
       <Screen scroll={false}>
         <View style={styles.header}>
-          <Text style={styles.title}>Vehicle Systems</Text>
+          <Text style={styles.title}>{t('systems.title')}</Text>
           <Text style={styles.subtitle}>
-            Learn how every part of your car works.
+            {t('systems.subtitle')}
           </Text>
         </View>
         <View style={styles.controls}>
           <SearchInput
-            placeholder="Search systems…"
+            placeholder={t('systems.searchPlaceholder')}
             value={search}
             onChangeText={setSearch}
           />
@@ -153,7 +156,7 @@ export default function SystemsScreen() {
               contentContainerStyle={styles.chips}
             >
               <Chip
-                label="All"
+                label={t('common.all')}
                 active={category === undefined}
                 onPress={() => setCategory(undefined)}
               />
@@ -169,13 +172,13 @@ export default function SystemsScreen() {
           ) : null}
           {systemsState.state.status === 'success' ? (
             <Text style={styles.count}>
-              {totalCount} system{totalCount === 1 ? '' : 's'}
+              {t('systems.count', { count: totalCount })}
             </Text>
           ) : null}
         </View>
 
         {systemsState.state.status === 'loading' ? (
-          <LoadingView label="Loading systems…" />
+          <LoadingView label={t('systems.loading')} />
         ) : null}
         {systemsState.state.status === 'error' ? (
           <ErrorView
@@ -185,8 +188,8 @@ export default function SystemsScreen() {
         ) : null}
         {systemsState.state.status === 'success' && systems.length === 0 ? (
           <EmptyView
-            title="No systems found"
-            subtitle="Try a different search or category."
+            title={t('systems.noResults')}
+            subtitle={t('systems.noResultsSub')}
             icon="cog-outline"
           />
         ) : null}
@@ -201,7 +204,7 @@ export default function SystemsScreen() {
             onEndReachedThreshold={0.4}
             ListFooterComponent={
               loadingMore ? (
-                <LoadingView label="Loading more…" />
+                <LoadingView label={t('systems.loadingMore')} />
               ) : undefined
             }
             renderItem={({ item }) => (
@@ -209,7 +212,7 @@ export default function SystemsScreen() {
                 style={[styles.card, { borderColor: colors.border, backgroundColor: colors.surface }]}
                 onPress={() => router.push(`/systems/${item.id}`)}
                 accessibilityRole="button"
-                accessibilityLabel={`Open ${item.name} system`}
+                accessibilityLabel={t('systems.openSystem', { name: item.name })}
               >
                 <View
                   style={[
@@ -233,8 +236,7 @@ export default function SystemsScreen() {
                 ) : null}
                 <View style={styles.cardFooter}>
                   <Text style={styles.cardCount}>
-                    {item.componentCount} part
-                    {item.componentCount === 1 ? '' : 's'}
+                    {t('common.part', { count: item.componentCount })}
                   </Text>
                   {item.category ? (
                     <Text style={[styles.cardCategory, { color: colors.primary }]} numberOfLines={1}>

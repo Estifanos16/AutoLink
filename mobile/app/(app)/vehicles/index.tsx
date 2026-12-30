@@ -23,6 +23,7 @@ import {
 import { VehiclePicker } from '../../../src/components/VehiclePicker';
 import { listBrands } from '../../../src/features/vehicles/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n } from '../../../src/lib/i18n';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
   useTheme,
@@ -47,6 +48,7 @@ interface ExtraState {
 export default function GarageScreen() {
   const { user, updateProfile } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const { state, reload } = useFetch<Paginated<VehicleBrand>>(
     () => listBrands(1, PAGE_SIZE),
@@ -97,10 +99,10 @@ export default function GarageScreen() {
     setNotice(null);
     try {
       await updateProfile({ vehicleModelId: model.id });
-      setNotice('Vehicle updated.');
+      setNotice(t('garage.vehicleUpdated'));
     } catch (e) {
       setError(
-        e instanceof Error ? e.message : 'Could not update vehicle. Try again.',
+        e instanceof Error ? e.message : t('garage.vehicleUpdateFailed'),
       );
     } finally {
       setSaving(false);
@@ -121,8 +123,8 @@ export default function GarageScreen() {
   const picker = (
     <VehiclePicker
       visible={pickerVisible}
-      title="Change vehicle"
-      confirmLabel="Save vehicle"
+      title={t('picker.changeVehicle')}
+      confirmLabel={t('picker.saveVehicle')}
       onSelect={(model) => void handleSelect(model)}
       onClose={() => setPickerVisible(false)}
     />
@@ -134,15 +136,15 @@ export default function GarageScreen() {
         <Stack.Screen options={{ headerShown: false }} />
         {header}
         {state.status === 'loading' ? (
-          <LoadingView label="Loading catalog…" />
+          <LoadingView label={t('garage.loadingCatalog')} />
         ) : null}
         {state.status === 'error' ? (
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
         {state.status === 'success' && brands.length === 0 ? (
           <EmptyView
-            title="Catalog is empty"
-            subtitle="No vehicle brands have been published yet."
+            title={t('garage.catalogEmpty')}
+            subtitle={t('garage.catalogEmptySub')}
             icon="car-outline"
           />
         ) : null}
@@ -162,14 +164,14 @@ export default function GarageScreen() {
         onEndReachedThreshold={0.4}
         ListHeaderComponent={header}
         ListFooterComponent={
-          loadingMore ? <LoadingView label="Loading more…" /> : <View style={{ height: 8 }} />
+          loadingMore ? <LoadingView label={t('garage.loadingMore')} /> : <View style={{ height: 8 }} />
         }
         renderItem={({ item }) => {
           const isYours = vehicle?.brand.id === item.id;
           return (
             <ListItem
               title={item.name}
-              subtitle={isYours ? 'Includes your vehicle' : 'View models'}
+              subtitle={isYours ? t('garage.includesYourVehicle') : t('garage.viewModels')}
               icon={
                 <Ionicons
                   name="car-sport"
@@ -188,7 +190,7 @@ export default function GarageScreen() {
                     <Text
                       style={[styles.prefBadgeText, { color: colors.accent }]}
                     >
-                      Yours
+                      {t('common.yours')}
                     </Text>
                   </View>
                 ) : undefined
@@ -219,12 +221,13 @@ function GarageHeader({
   onAllModels: () => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.header}>
-      <Text style={styles.title}>My Garage</Text>
+      <Text style={styles.title}>{t('garage.title')}</Text>
       <Text style={styles.subtitle}>
-        Your vehicle and the AutoLink catalog.
+        {t('garage.subtitle')}
       </Text>
 
       {vehicle ? (
@@ -249,21 +252,21 @@ function GarageHeader({
                   { backgroundColor: colors.primary },
                 ]}
               />
-              <Text style={styles.primaryText}>Primary</Text>
+              <Text style={styles.primaryText}>{t('garage.primary')}</Text>
             </View>
             <Text style={styles.vehicleName} numberOfLines={2}>
               {vehicle.brand.name} {vehicle.name}
             </Text>
-            <Text style={styles.vehicleMeta}>Tap for details</Text>
+            <Text style={styles.vehicleMeta}>{t('garage.tapForDetails')}</Text>
             <View style={styles.vehicleLinks}>
               <QuickLink
                 icon="cog-outline"
-                label="Details"
+                label={t('garage.details')}
                 onPress={() => router.push(`/vehicles/model/${vehicle.id}`)}
               />
               <QuickLink
                 icon="construct-outline"
-                label="Assistance"
+                label={t('garage.assistance')}
                 onPress={() => router.push('/assistance/new')}
               />
             </View>
@@ -290,9 +293,9 @@ function GarageHeader({
             <Ionicons name="car-outline" size={44} color={colors.muted} />
           </View>
           <View style={styles.vehicleInfo}>
-            <Text style={styles.vehicleName}>No vehicle selected</Text>
+            <Text style={styles.vehicleName}>{t('garage.noVehicleSelected')}</Text>
             <Text style={styles.vehicleMeta}>
-              Add your car to personalize guides and systems.
+              {t('garage.addCarHint')}
             </Text>
           </View>
         </View>
@@ -301,7 +304,7 @@ function GarageHeader({
       <View style={styles.actionsRow}>
         <View style={styles.actionFlex}>
           <Button
-            title={vehicle ? 'Change vehicle' : 'Add vehicle'}
+            title={vehicle ? t('garage.changeVehicle') : t('garage.addVehicle')}
             onPress={onAddVehicle}
             loading={saving}
           />
@@ -316,7 +319,7 @@ function GarageHeader({
         >
           <Ionicons name="search" size={18} color={colors.primary} />
           <Text style={[styles.catalogBtnText, { color: colors.primary }]}>
-            All models
+            {t('garage.allModels')}
           </Text>
         </Pressable>
       </View>
@@ -325,8 +328,8 @@ function GarageHeader({
       <FormNotice message={notice} />
 
       <View style={styles.sectionHead}>
-        <Text style={styles.sectionTitle}>Browse catalog</Text>
-        <Text style={styles.sectionMeta}>Brands & models</Text>
+        <Text style={styles.sectionTitle}>{t('garage.browseCatalog')}</Text>
+        <Text style={styles.sectionMeta}>{t('garage.brandsModels')}</Text>
       </View>
     </View>
   );

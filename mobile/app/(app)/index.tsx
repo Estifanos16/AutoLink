@@ -17,6 +17,7 @@ import {
 } from '../../src/components/Screen';
 import { Avatar, Button, SectionHeader } from '../../src/components/ui';
 import { useAuth } from '../../src/lib/auth';
+import { useI18n } from '../../src/lib/i18n';
 import {
   getRecent,
   recentHref,
@@ -38,20 +39,20 @@ import type {
 
 const QUICK_ACTIONS = [
   {
-    title: 'Vehicle systems',
-    subtitle: 'Learn how your car works',
+    titleKey: 'home.vehicleSystems',
+    subtitleKey: 'home.systemsSubtitle',
     href: '/systems',
     icon: 'cog' as const,
   },
   {
-    title: 'Guides',
-    subtitle: 'Maintenance & fixes',
+    titleKey: 'home.guides',
+    subtitleKey: 'home.guidesSubtitle',
     href: '/guides',
     icon: 'book' as const,
   },
   {
-    title: 'Get assistance',
-    subtitle: 'Help when you need it',
+    titleKey: 'home.getAssistance',
+    subtitleKey: 'home.assistanceSubtitle',
     href: '/assistance',
     icon: 'construct' as const,
   },
@@ -62,8 +63,9 @@ const SYSTEM_ICON = 'cog-outline' as const;
 export default function HomeScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
-  const firstName = user?.name?.split(' ')[0] ?? 'Driver';
+  const firstName = user?.name?.split(' ')[0] ?? t('home.fallbackName');
   const vehicle = user?.vehicle ?? null;
   const userId = user?.id ?? null;
 
@@ -81,12 +83,12 @@ export default function HomeScreen() {
     }, [reloadRecent]),
   );
   const systemsState = useFetch<Paginated<VehicleSystem>>(
-    () => listSystems({ pageSize: 8 }),
-    [],
+    () => listSystems({ pageSize: 8, lang: language }),
+    [language],
   );
   const guidesState = useFetch<Paginated<Guide>>(
-    () => listGuides({ pageSize: 6 }),
-    [],
+    () => listGuides({ pageSize: 6, lang: language }),
+    [language],
   );
 
   const systems =
@@ -102,14 +104,14 @@ export default function HomeScreen() {
             Auto<Text style={{ color: colors.primary }}>Link</Text>
           </Text>
           <Text style={styles.greeting}>
-            {greetingForHour()}, {firstName}
+            {greetingForHour(t)}, {firstName}
           </Text>
         </View>
         <View style={styles.topBarActions}>
           <Pressable
             onPress={() => router.push('/notifications')}
             accessibilityRole="button"
-            accessibilityLabel="Notifications"
+            accessibilityLabel={t('home.notifications')}
             hitSlop={8}
             style={styles.iconBtn}
           >
@@ -122,24 +124,24 @@ export default function HomeScreen() {
           <Pressable
             onPress={() => router.push('/profile')}
             accessibilityRole="button"
-            accessibilityLabel="Open profile"
+            accessibilityLabel={t('home.openProfile')}
             hitSlop={8}
           >
-            <Avatar name={user?.name ?? 'Driver'} size={42} />
+            <Avatar name={user?.name ?? t('home.fallbackName')} size={42} />
           </Pressable>
         </View>
       </View>
 
       {/* My Vehicle */}
       <SectionHeader
-        title="My vehicle"
+        title={t('home.myVehicle')}
         action={
           <Pressable
             onPress={() => router.push('/vehicles')}
             accessibilityRole="button"
             hitSlop={8}
           >
-            <Text style={styles.linkAction}>Garage</Text>
+            <Text style={styles.linkAction}>{t('home.garage')}</Text>
           </Pressable>
         }
       />
@@ -163,7 +165,7 @@ export default function HomeScreen() {
             />
           </View>
           <View style={styles.vehicleInfo}>
-            <Text style={styles.vehicleKicker}>Your ride</Text>
+            <Text style={styles.vehicleKicker}>{t('home.yourRide')}</Text>
             <Text style={styles.vehicleName} numberOfLines={2}>
               {vehicle.brand.name} {vehicle.name}
             </Text>
@@ -174,7 +176,7 @@ export default function HomeScreen() {
                   { backgroundColor: colors.primary },
                 ]}
               />
-              <Text style={styles.vehicleMeta}>Primary vehicle</Text>
+              <Text style={styles.vehicleMeta}>{t('home.primaryVehicle')}</Text>
             </View>
           </View>
           <Ionicons
@@ -204,13 +206,13 @@ export default function HomeScreen() {
             />
           </View>
           <View style={styles.vehicleInfo}>
-            <Text style={styles.vehicleName}>No vehicle yet</Text>
+            <Text style={styles.vehicleName}>{t('home.noVehicleYet')}</Text>
             <Text style={styles.vehicleMeta}>
-              Add your car to unlock personalized guides.
+              {t('home.addVehicleHint')}
             </Text>
             <View style={{ marginTop: 10 }}>
               <Button
-                title="Add vehicle"
+                title={t('home.addVehicle')}
                 onPress={() => router.push('/vehicles')}
               />
             </View>
@@ -219,7 +221,7 @@ export default function HomeScreen() {
       )}
 
       {/* Quick actions */}
-      <SectionHeader title="Quick actions" />
+      <SectionHeader title={t('home.quickActions')} />
       <View style={styles.quickRow}>
         {QUICK_ACTIONS.map((a) => (
           <Pressable
@@ -236,27 +238,27 @@ export default function HomeScreen() {
             >
               <Ionicons name={a.icon} size={22} color={colors.primary} />
             </View>
-            <Text style={styles.quickTitle}>{a.title}</Text>
-            <Text style={styles.quickSubtitle}>{a.subtitle}</Text>
+            <Text style={styles.quickTitle}>{t(a.titleKey)}</Text>
+            <Text style={styles.quickSubtitle}>{t(a.subtitleKey)}</Text>
           </Pressable>
         ))}
       </View>
 
       {/* Explore systems */}
       <SectionHeader
-        title="Explore your vehicle"
+        title={t('home.exploreVehicle')}
         action={
           <Pressable
             onPress={() => router.push('/systems')}
             accessibilityRole="button"
             hitSlop={8}
           >
-            <Text style={styles.linkAction}>See all</Text>
+            <Text style={styles.linkAction}>{t('home.seeAll')}</Text>
           </Pressable>
         }
       />
       {systemsState.state.status === 'loading' ? (
-        <LoadingView label="Loading systems…" />
+        <LoadingView label={t('home.loadingSystems')} />
       ) : systemsState.state.status === 'error' ? (
         <ErrorView
           message={systemsState.state.message}
@@ -264,8 +266,8 @@ export default function HomeScreen() {
         />
       ) : systems.length === 0 ? (
         <EmptyView
-          title="No systems yet"
-          subtitle="Vehicle systems will appear here once published."
+          title={t('home.noSystemsYet')}
+          subtitle={t('home.noSystemsSub')}
           icon="cog-outline"
         />
       ) : (
@@ -296,7 +298,7 @@ export default function HomeScreen() {
                 {s.name}
               </Text>
               <Text style={styles.systemCount}>
-                {s.componentCount} part{s.componentCount === 1 ? '' : 's'}
+                {t('common.part', { count: s.componentCount })}
               </Text>
             </Pressable>
           ))}
@@ -305,19 +307,19 @@ export default function HomeScreen() {
 
       {/* Recommended guides */}
       <SectionHeader
-        title="Recommended guides"
+        title={t('home.recommendedGuides')}
         action={
           <Pressable
             onPress={() => router.push('/guides')}
             accessibilityRole="button"
             hitSlop={8}
           >
-            <Text style={styles.linkAction}>Library</Text>
+            <Text style={styles.linkAction}>{t('home.library')}</Text>
           </Pressable>
         }
       />
       {guidesState.state.status === 'loading' ? (
-        <LoadingView label="Loading guides…" />
+        <LoadingView label={t('home.loadingGuides')} />
       ) : guidesState.state.status === 'error' ? (
         <ErrorView
           message={guidesState.state.message}
@@ -325,8 +327,8 @@ export default function HomeScreen() {
         />
       ) : guides.length === 0 ? (
         <EmptyView
-          title="No guides yet"
-          subtitle="Published guides will show up here."
+          title={t('home.noGuidesYet')}
+          subtitle={t('home.noGuidesSub')}
           icon="book-outline"
         />
       ) : (
@@ -363,7 +365,7 @@ export default function HomeScreen() {
               </Text>
               {g.publishedAt ? (
                 <Text style={styles.guideDate}>
-                  {formatDate(g.publishedAt)}
+                  {formatDate(g.publishedAt, language)}
                 </Text>
               ) : null}
             </Pressable>
@@ -374,7 +376,7 @@ export default function HomeScreen() {
       {/* Recent activity */}
       {recent.length > 0 ? (
         <>
-          <SectionHeader title="Recent activity" />
+          <SectionHeader title={t('home.recentActivity')} />
           <View
             style={[
               styles.recentCard,
@@ -415,7 +417,7 @@ export default function HomeScreen() {
                     {item.title}
                   </Text>
                   <Text style={styles.recentMeta}>
-                    {item.kind === 'guide' ? 'Guide' : 'System'}
+                    {item.kind === 'guide' ? t('home.kindGuide') : t('home.kindSystem')}
                     {item.subtitle ? ` · ${item.subtitle}` : ''}
                   </Text>
                 </View>
@@ -433,11 +435,11 @@ export default function HomeScreen() {
   );
 }
 
-function greetingForHour(): string {
+function greetingForHour(t: (path: string) => string): string {
   const h = new Date().getHours();
-  if (h < 12) return 'Good morning';
-  if (h < 18) return 'Good afternoon';
-  return 'Good evening';
+  if (h < 12) return t('home.greeting_morning');
+  if (h < 18) return t('home.greeting_afternoon');
+  return t('home.greeting_evening');
 }
 
 const makeStyles = (c: ThemeColors) =>

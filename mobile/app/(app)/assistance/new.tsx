@@ -6,6 +6,7 @@ import { Button, FormError, Input, RADIUS } from '../../../src/components/ui';
 import { Screen } from '../../../src/components/Screen';
 import { createAssistanceRequest } from '../../../src/features/assistance/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n } from '../../../src/lib/i18n';
 import { validateAssistanceDescription } from '../../../src/lib/validation';
 import {
   useTheme,
@@ -16,6 +17,7 @@ import {
 export default function NewAssistanceScreen() {
   const { token } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [description, setDescription] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export default function NewAssistanceScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit() {
-    const errors = validateAssistanceDescription(description);
+    const errors = validateAssistanceDescription(description, t);
     setFieldError(errors.description);
     setError(null);
     if (errors.description || !token) return;
@@ -36,7 +38,7 @@ export default function NewAssistanceScreen() {
       );
       router.replace(`/assistance/${created.id}`);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Submission failed. Try again.');
+      setError(e instanceof Error ? e.message : t('assistance.submissionFailed'));
     } finally {
       setLoading(false);
     }
@@ -44,9 +46,9 @@ export default function NewAssistanceScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Request assistance' }} />
+      <Stack.Screen options={{ title: t('assistance.requestAssistance') }} />
       <Screen>
-        <Text style={styles.pageTitle}>Request assistance</Text>
+        <Text style={styles.pageTitle}>{t('assistance.requestAssistance')}</Text>
         <View
           style={[
             styles.introCard,
@@ -61,28 +63,27 @@ export default function NewAssistanceScreen() {
           >
             <Ionicons name="construct" size={26} color={colors.primary} />
           </View>
-          <Text style={styles.introTitle}>Describe the problem</Text>
+          <Text style={styles.introTitle}>{t('assistance.describeProblem')}</Text>
           <Text style={styles.introText}>
-            Tell us what&apos;s happening with your vehicle. Our team will
-            review your request and update its status.
+            {t('assistance.describeProblemText')}
           </Text>
         </View>
         <FormError message={error} />
         <Input
-          label="Describe the issue"
+          label={t('assistance.describeIssue')}
           value={description}
           onChangeText={setDescription}
           multiline
           numberOfLines={6}
-          placeholder="e.g. My car won't start and I hear a clicking sound…"
+          placeholder={t('assistance.issuePlaceholder')}
           style={styles.multiline}
           textAlignVertical="top"
           error={fieldError}
         />
         <Text style={styles.hint}>
-          Minimum 10 characters, up to 2000.
+          {t('assistance.minCharsHint')}
         </Text>
-        <Button title="Submit request" onPress={handleSubmit} loading={loading} />
+        <Button title={t('assistance.submitRequest')} onPress={handleSubmit} loading={loading} />
       </Screen>
     </>
   );

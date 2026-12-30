@@ -11,7 +11,9 @@ import {
 } from '../../src/components/ui';
 import { Screen } from '../../src/components/Screen';
 import { VehiclePicker } from '../../src/components/VehiclePicker';
+import { LanguagePicker } from '../../src/components/language';
 import { useAuth } from '../../src/lib/auth';
+import { useI18n } from '../../src/lib/i18n';
 import {
   useTheme,
   useThemedStyles,
@@ -25,15 +27,16 @@ import {
   type FieldErrors,
 } from '../../src/lib/validation';
 
-const THEME_OPTIONS: { value: ThemePreference; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: 'light', label: 'Light', icon: 'sunny-outline' },
-  { value: 'dark', label: 'Dark', icon: 'moon-outline' },
-  { value: 'system', label: 'System', icon: 'phone-portrait-outline' },
+const THEME_OPTIONS: { value: ThemePreference; labelKey: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { value: 'light', labelKey: 'profile.light', icon: 'sunny-outline' },
+  { value: 'dark', labelKey: 'profile.dark', icon: 'moon-outline' },
+  { value: 'system', labelKey: 'profile.system', icon: 'phone-portrait-outline' },
 ];
 
 export default function ProfileScreen() {
   const { user, updateProfile, changePassword, logout } = useAuth();
   const { colors, preference, setPreference } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
 
   const [editing, setEditing] = useState(false);
@@ -67,7 +70,7 @@ export default function ProfileScreen() {
   }
 
   async function handleSave() {
-    const fieldErrors = validateProfile({ name, email, phone });
+    const fieldErrors = validateProfile({ name, email, phone }, t);
     setErrors(fieldErrors);
     setFormError(null);
     setNotice(null);
@@ -85,10 +88,10 @@ export default function ProfileScreen() {
 
       await updateProfile(payload);
       setEditing(false);
-      setNotice('Profile updated.');
+      setNotice(t('profile.profileUpdated'));
     } catch (e) {
       setFormError(
-        e instanceof Error ? e.message : 'Could not save profile. Try again.',
+        e instanceof Error ? e.message : t('profile.couldNotSave'),
       );
     } finally {
       setSaving(false);
@@ -101,10 +104,10 @@ export default function ProfileScreen() {
     setNotice(null);
     try {
       await updateProfile({ vehicleModelId: model.id });
-      setNotice('Vehicle updated.');
+      setNotice(t('profile.vehicleUpdated'));
     } catch (e) {
       setFormError(
-        e instanceof Error ? e.message : 'Could not update vehicle. Try again.',
+        e instanceof Error ? e.message : t('profile.vehicleUpdateFailed'),
       );
     } finally {
       setVehicleSaving(false);
@@ -116,7 +119,7 @@ export default function ProfileScreen() {
       currentPassword,
       newPassword,
       confirmPassword,
-    });
+    }, t);
     setPwErrors(fieldErrors);
     setPwError(null);
     setPwNotice(null);
@@ -125,13 +128,13 @@ export default function ProfileScreen() {
     setPwSaving(true);
     try {
       await changePassword(currentPassword, newPassword);
-      setPwNotice('Password changed successfully.');
+      setPwNotice(t('profile.passwordChanged'));
       setCurrentPassword('');
       setNewPassword('');
       setConfirmPassword('');
     } catch (e) {
       setPwError(
-        e instanceof Error ? e.message : 'Could not change password. Try again.',
+        e instanceof Error ? e.message : t('profile.couldNotChangePassword'),
       );
     } finally {
       setPwSaving(false);
@@ -139,7 +142,11 @@ export default function ProfileScreen() {
   }
 
   async function handleLogout() {
-    await logout();
+    try {
+      await logout();
+    } catch {
+      // Local session is already cleared by logout(); surface nothing.
+    }
     router.replace('/(auth)/login');
   }
 
@@ -149,8 +156,8 @@ export default function ProfileScreen() {
     <Screen>
       <View style={styles.headerRow}>
         <View style={styles.headerText}>
-          <Text style={styles.heading}>Profile</Text>
-          <Text style={styles.subheading}>Manage your account & preferences</Text>
+          <Text style={styles.heading}>{t('profile.title')}</Text>
+          <Text style={styles.subheading}>{t('profile.subtitle')}</Text>
         </View>
         <View
           style={[
@@ -175,20 +182,20 @@ export default function ProfileScreen() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={styles.cardTitle}>Personal information</Text>
+        <Text style={styles.cardTitle}>{t('profile.personalInfo')}</Text>
         {editing ? (
           <>
             <FormError message={formError} />
             <FormNotice message={notice} />
             <Input
-              label="Full name"
+              label={t('profile.fullName')}
               value={name}
               onChangeText={setName}
               autoCapitalize="words"
               error={errors.name}
             />
             <Input
-              label="Email"
+              label={t('profile.email')}
               value={email}
               onChangeText={setEmail}
               autoCapitalize="none"
@@ -196,7 +203,7 @@ export default function ProfileScreen() {
               error={errors.email}
             />
             <Input
-              label="Phone"
+              label={t('profile.phone')}
               value={phone}
               onChangeText={setPhone}
               keyboardType="phone-pad"
@@ -205,27 +212,27 @@ export default function ProfileScreen() {
             <View style={styles.buttonRow}>
               <View style={styles.buttonHalf}>
                 <Button
-                  title="Cancel"
+                  title={t('common.cancel')}
                   variant="secondary"
                   onPress={() => setEditing(false)}
                   disabled={saving}
                 />
               </View>
               <View style={styles.buttonHalf}>
-                <Button title="Save" onPress={handleSave} loading={saving} />
+                <Button title={t('common.save')} onPress={handleSave} loading={saving} />
               </View>
             </View>
           </>
         ) : (
           <>
             <FormNotice message={notice} />
-            <ProfileRow label="Name" value={user?.name ?? '—'} />
-            <ProfileRow label="Email" value={user?.email ?? '—'} />
-            <ProfileRow label="Phone" value={user?.phone ?? '—'} />
-            <ProfileRow label="Role" value={user?.role ?? '—'} />
+            <ProfileRow label={t('profile.name')} value={user?.name ?? t('common.none')} />
+            <ProfileRow label={t('profile.email')} value={user?.email ?? t('common.none')} />
+            <ProfileRow label={t('profile.phone')} value={user?.phone ?? t('common.none')} />
+            <ProfileRow label={t('profile.role')} value={user?.role ?? t('common.none')} />
             <View style={styles.actions}>
               <Button
-                title="Edit profile"
+                title={t('profile.editProfile')}
                 variant="secondary"
                 onPress={startEdit}
               />
@@ -241,11 +248,11 @@ export default function ProfileScreen() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={styles.cardTitle}>My activity</Text>
+        <Text style={styles.cardTitle}>{t('profile.myActivity')}</Text>
         <MenuRow
           icon="heart-outline"
-          label="Favorite guides"
-          hint="Saved on this device"
+          label={t('profile.favoriteGuides')}
+          hint={t('profile.savedOnDevice')}
           onPress={() => router.push('/guides/favorites')}
         />
         <View style={[styles.menuRow, { borderBottomColor: colors.border }]}>
@@ -255,11 +262,25 @@ export default function ProfileScreen() {
             <Ionicons name="time-outline" size={18} color={colors.primary} />
           </View>
           <View style={{ flex: 1 }}>
-            <Text style={styles.menuLabel}>Recently viewed</Text>
+            <Text style={styles.menuLabel}>{t('profile.recentlyViewed')}</Text>
             <Text style={styles.menuHint}>
-              Shown on the Home screen
+              {t('profile.shownOnHome')}
             </Text>
           </View>
+        </View>
+      </View>
+
+      {/* Language */}
+      <View
+        style={[
+          styles.card,
+          { backgroundColor: colors.surface, borderColor: colors.border },
+        ]}
+      >
+        <Text style={styles.cardTitle}>{t('profile.language')}</Text>
+        <Text style={styles.toggleHint}>{t('profile.languageHint')}</Text>
+        <View style={{ marginTop: 10 }}>
+          <LanguagePicker />
         </View>
       </View>
 
@@ -270,7 +291,7 @@ export default function ProfileScreen() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={styles.cardTitle}>Appearance</Text>
+        <Text style={styles.cardTitle}>{t('profile.appearance')}</Text>
         <View style={styles.themeRow}>
           {THEME_OPTIONS.map((opt) => {
             const active = preference === opt.value;
@@ -301,7 +322,7 @@ export default function ProfileScreen() {
                     { color: active ? colors.primary : colors.text },
                   ]}
                 >
-                  {opt.label}
+                  {t(opt.labelKey)}
                 </Text>
               </Pressable>
             );
@@ -316,7 +337,7 @@ export default function ProfileScreen() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={styles.cardTitle}>Your vehicle</Text>
+        <Text style={styles.cardTitle}>{t('profile.yourVehicle')}</Text>
         <Pressable
           style={[
             styles.vehicleRow,
@@ -335,18 +356,18 @@ export default function ProfileScreen() {
             <Ionicons name="car-sport" size={22} color={colors.primary} />
           </View>
           <View style={styles.vehicleText}>
-            <Text style={styles.vehicleLabel}>Selected vehicle</Text>
+            <Text style={styles.vehicleLabel}>{t('profile.selectedVehicle')}</Text>
             <Text style={styles.vehicleName}>
               {vehicle
                 ? `${vehicle.brand.name} ${vehicle.name}`
-                : 'None selected'}
+                : t('profile.noneSelected')}
             </Text>
           </View>
           {vehicleSaving ? (
-            <Text style={styles.vehicleSaving}>Saving…</Text>
+            <Text style={styles.vehicleSaving}>{t('profile.saving')}</Text>
           ) : (
             <Text style={[styles.vehicleChange, { color: colors.primary }]}>
-              Change
+              {t('common.change')}
             </Text>
           )}
         </Pressable>
@@ -366,9 +387,9 @@ export default function ProfileScreen() {
           accessibilityRole="button"
         >
           <View style={styles.toggleText}>
-            <Text style={styles.cardTitle}>Change password</Text>
+            <Text style={styles.cardTitle}>{t('profile.changePassword')}</Text>
             <Text style={styles.toggleHint}>
-              Update your account password
+              {t('profile.updatePasswordHint')}
             </Text>
           </View>
           <Ionicons
@@ -382,7 +403,7 @@ export default function ProfileScreen() {
             <FormError message={pwError} />
             <FormNotice message={pwNotice} />
             <Input
-              label="Current password"
+              label={t('profile.currentPassword')}
               value={currentPassword}
               onChangeText={setCurrentPassword}
               secureTextEntry
@@ -391,7 +412,7 @@ export default function ProfileScreen() {
               error={pwErrors.currentPassword}
             />
             <Input
-              label="New password"
+              label={t('profile.newPassword')}
               value={newPassword}
               onChangeText={setNewPassword}
               secureTextEntry
@@ -400,7 +421,7 @@ export default function ProfileScreen() {
               error={pwErrors.newPassword}
             />
             <Input
-              label="Confirm new password"
+              label={t('profile.confirmNewPassword')}
               value={confirmPassword}
               onChangeText={setConfirmPassword}
               secureTextEntry
@@ -409,7 +430,7 @@ export default function ProfileScreen() {
               error={pwErrors.confirmPassword}
             />
             <Button
-              title="Update password"
+              title={t('profile.updatePassword')}
               onPress={handlePasswordChange}
               loading={pwSaving}
             />
@@ -424,20 +445,19 @@ export default function ProfileScreen() {
           { backgroundColor: colors.surface, borderColor: colors.border },
         ]}
       >
-        <Text style={styles.aboutTitle}>AutoLink</Text>
+        <Text style={styles.aboutTitle}>{t('profile.about')}</Text>
         <Text style={styles.aboutBody}>
-          Your vehicle companion — learn your car, maintain it, and get help
-          when you need it. Version 1.0.0
+          {t('profile.aboutBody')}
         </Text>
       </View>
 
       <View style={styles.spacer} />
-      <Button title="Log out" variant="danger" onPress={handleLogout} />
+      <Button title={t('profile.logout')} variant="danger" onPress={handleLogout} />
 
       <VehiclePicker
         visible={vehiclePickerVisible}
-        title="Change vehicle"
-        confirmLabel="Save vehicle"
+        title={t('picker.changeVehicle')}
+        confirmLabel={t('picker.saveVehicle')}
         onSelect={(model) => void handleVehicleSelect(model)}
         onClose={() => setVehiclePickerVisible(false)}
       />

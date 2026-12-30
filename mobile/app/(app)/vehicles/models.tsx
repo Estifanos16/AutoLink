@@ -19,6 +19,7 @@ import {
 import { Chip } from '../../../src/components/ui';
 import { listBrands, listModels } from '../../../src/features/vehicles/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n } from '../../../src/lib/i18n';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
   useTheme,
@@ -43,6 +44,7 @@ interface ExtraState {
 export default function ModelsScreen() {
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const preferred = user?.vehicle ?? null;
   const [search, setSearch] = useState('');
@@ -114,11 +116,11 @@ export default function ModelsScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'All models' }} />
+      <Stack.Screen options={{ title: t('vehicles.allModels') }} />
       <Screen scroll={false}>
         <View style={styles.controls}>
           <SearchInput
-            placeholder="Search models…"
+            placeholder={t('vehicles.searchModels')}
             value={search}
             onChangeText={setSearch}
           />
@@ -129,7 +131,7 @@ export default function ModelsScreen() {
               contentContainerStyle={styles.chips}
             >
               <Chip
-                label="All brands"
+                label={t('vehicles.allBrands')}
                 active={brandId === undefined}
                 onPress={() => setBrandId(undefined)}
               />
@@ -146,7 +148,7 @@ export default function ModelsScreen() {
         </View>
 
         {modelsState.state.status === 'loading' ? (
-          <LoadingView label="Loading models…" />
+          <LoadingView label={t('vehicles.loadingModels')} />
         ) : null}
         {modelsState.state.status === 'error' ? (
           <ErrorView
@@ -156,8 +158,8 @@ export default function ModelsScreen() {
         ) : null}
         {modelsState.state.status === 'success' && models.length === 0 ? (
           <EmptyView
-            title="No models found"
-            subtitle="Try a different search or brand."
+            title={t('vehicles.noModelsFound')}
+            subtitle={t('vehicles.noModelsSub')}
             icon="car-outline"
           />
         ) : null}
@@ -170,7 +172,7 @@ export default function ModelsScreen() {
             onEndReachedThreshold={0.4}
             ListFooterComponent={
               loadingMore ? (
-                <LoadingView label="Loading more…" />
+                <LoadingView label={t('vehicles.loadingMore')} />
               ) : undefined
             }
             renderItem={({ item }) => {
@@ -178,7 +180,7 @@ export default function ModelsScreen() {
               return (
                 <ListItem
                   title={item.name}
-                  subtitle={`${item.brand.name} · ${item.description ?? 'View details'}`}
+                  subtitle={`${item.brand.name} · ${item.description ?? t('vehicles.viewDetails')}`}
                   icon={
                     <Ionicons
                       name="car"
@@ -202,7 +204,7 @@ export default function ModelsScreen() {
                         <Text
                           style={[styles.prefBadgeText, { color: colors.accent }]}
                         >
-                          Yours
+                          {t('common.yours')}
                         </Text>
                       </View>
                     ) : undefined

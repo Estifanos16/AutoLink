@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ContentLanguageToggle } from '../../../src/components/language';
 import {
   ExpandableProcedure,
   ProblemCard,
@@ -20,6 +21,7 @@ import {
   listSystemProcedures,
 } from '../../../src/features/systems/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n, type LanguageCode } from '../../../src/lib/i18n';
 import { recordView } from '../../../src/lib/recentlyViewed';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
@@ -43,22 +45,28 @@ export default function SystemDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t, language: systemLang } = useI18n();
   const styles = useThemedStyles(makeStyles);
+  // Per-content language override keyed to this system; defaults to the
+  // system preference and resets when another system is opened.
+  const [override, setOverride] = useState<{ id: string; lang: LanguageCode } | null>(null);
+  const contentLang = override?.id === id ? override.lang : systemLang;
+  const setContentLang = (lang: LanguageCode) => setOverride({ id, lang });
   const { state, reload } = useFetch<SystemOverview>(async () => {
     const [system, procedures, problems] = await Promise.all([
-      getSystem(id),
-      listSystemProcedures(id),
-      listSystemProblems(id),
+      getSystem(id, contentLang),
+      listSystemProcedures(id, 10, contentLang),
+      listSystemProblems(id, 10, contentLang),
     ]);
     return {
       system,
       procedures: procedures.data,
       problems: problems.data,
     };
-  }, [id]);
+  }, [id, contentLang]);
 
   const title =
-    state.status === 'success' ? state.data.system.name : 'System';
+    state.status === 'success' ? state.data.system.name : t('tabs.systems');
 
   useEffect(() => {
     if (state.status === 'success' && user?.id) {
@@ -76,12 +84,18 @@ export default function SystemDetailScreen() {
     <>
       <Stack.Screen options={{ title }} />
       <Screen>
-        {state.status === 'loading' ? <LoadingView label="Loading…" /> : null}
+        {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
         {state.status === 'success' ? (
           <>
+            <ContentLanguageToggle
+              value={contentLang}
+              onChange={setContentLang}
+              servedLanguage={state.data.system.language}
+              availableLanguages={state.data.system.availableLanguages}
+            />
             <View style={styles.hero}>
               <View
                 style={[
@@ -103,27 +117,23 @@ export default function SystemDetailScreen() {
               ) : null}
               <Text style={styles.name}>{state.data.system.name}</Text>
               <Text style={styles.heroMeta}>
-                {state.data.system.componentCount} component
-                {state.data.system.componentCount === 1 ? '' : 's'} ·{' '}
-                {state.data.procedures.length} procedure
-                {state.data.procedures.length === 1 ? '' : 's'} ·{' '}
-                {state.data.problems.length} common problem
-                {state.data.problems.length === 1 ? '' : 's'}
+                {t('common.component', { count: state.data.system.componentCount })} ·{' '}
+                {t('common.procedure', { count: state.data.procedures.length })} ·{' '}
+                {t('common.problem', { count: state.data.problems.length })}
               </Text>
             </View>
 
             <Card>
-              <Text style={styles.sectionTitle}>About this system</Text>
+              <Text style={styles.sectionTitle}>{t('systems.about')}</Text>
               <Text style={styles.description}>
-                {state.data.system.description ??
-                  'No description has been published for this system yet.'}
+                {state.data.system.description ?? t('systems.noDescription')}
               </Text>
             </Card>
 
             {state.data.system.components.length > 0 ? (
               <Card>
                 <Text style={styles.sectionTitle}>
-                  Components ({state.data.system.components.length})
+                  {t('systems.components')} ({state.data.system.components.length})
                 </Text>
                 {state.data.system.components.map((c) => (
                   <View
@@ -134,12 +144,12 @@ export default function SystemDetailScreen() {
                     <Text style={styles.listItemMeta}>
                       {[
                         c.purpose,
-                        c.location ? `Location: ${c.location}` : null,
+                        c.location ? `${t('systems.locationPrefix')}: ${c.location}` : null,
                         c.procedureCount
-                          ? `${c.procedureCount} procedure${c.procedureCount === 1 ? '' : 's'}`
+                          ? t('common.procedure', { count: c.procedureCount })
                           : null,
                         c.problemCount
-                          ? `${c.problemCount} problem${c.problemCount === 1 ? '' : 's'}`
+                          ? t('common.problem', { count: c.problemCount })
                           : null,
                       ]
                         .filter(Boolean)
@@ -155,7 +165,7 @@ export default function SystemDetailScreen() {
 
             {state.data.procedures.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Maintenance</Text>
+                <Text style={styles.sectionTitle}>{t('systems.maintenance')}</Text>
                 {state.data.procedures.map((p) => (
                   <ExpandableProcedure key={p.id} item={p} />
                 ))}
@@ -164,7 +174,7 @@ export default function SystemDetailScreen() {
 
             {state.data.problems.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Common problems</Text>
+                <Text style={styles.sectionTitle}>{t('systems.commonProblems')}</Text>
                 {state.data.problems.map((p) => (
                   <ProblemCard key={p.id} item={p} />
                 ))}
@@ -175,8 +185,8 @@ export default function SystemDetailScreen() {
             state.data.procedures.length === 0 &&
             state.data.problems.length === 0 ? (
               <EmptyView
-                title="No details yet"
-                subtitle="Components, procedures and problems for this system have not been published."
+                title={t('systems.noDetailsYet')}
+                subtitle={t('systems.noDetailsSub')}
                 icon="cog-outline"
               />
             ) : null}

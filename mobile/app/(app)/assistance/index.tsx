@@ -24,6 +24,7 @@ import {
 import { listAssistanceRequests } from '../../../src/features/assistance/api';
 import { listProblems } from '../../../src/features/systems/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n } from '../../../src/lib/i18n';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
   useTheme,
@@ -41,13 +42,13 @@ const PAGE_SIZE = 20;
 const PROBLEM_PAGE_SIZE = 50;
 const MAX_PROBLEM_RESULTS = 6;
 
-const STATUS_FILTERS: { label: string; value?: AssistanceStatus }[] = [
-  { label: 'All', value: undefined },
-  { label: 'Open', value: 'OPEN' },
-  { label: 'In progress', value: 'IN_PROGRESS' },
-  { label: 'Resolved', value: 'RESOLVED' },
-  { label: 'Closed', value: 'CLOSED' },
-  { label: 'Cancelled', value: 'CANCELLED' },
+const STATUS_FILTERS: { labelKey: string; value?: AssistanceStatus }[] = [
+  { labelKey: 'common.all', value: undefined },
+  { labelKey: 'status.OPEN', value: 'OPEN' },
+  { labelKey: 'status.IN_PROGRESS', value: 'IN_PROGRESS' },
+  { labelKey: 'status.RESOLVED', value: 'RESOLVED' },
+  { labelKey: 'status.CLOSED', value: 'CLOSED' },
+  { labelKey: 'status.CANCELLED', value: 'CANCELLED' },
 ];
 
 interface ExtraState {
@@ -60,6 +61,7 @@ interface ExtraState {
 export default function AssistanceScreen() {
   const { token } = useAuth();
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [status, setStatus] = useState<AssistanceStatus | undefined>(undefined);
   const [symptomSearch, setSymptomSearch] = useState('');
@@ -83,8 +85,8 @@ export default function AssistanceScreen() {
   );
 
   const problemsState = useFetch<Paginated<VehicleProblem>>(
-    () => listProblems({ pageSize: PROBLEM_PAGE_SIZE }),
-    [],
+    () => listProblems({ pageSize: PROBLEM_PAGE_SIZE, lang: language }),
+    [language],
   );
 
   const first = state.status === 'success' ? state.data : null;
@@ -140,7 +142,7 @@ export default function AssistanceScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Assistance', headerShown: false }} />
+      <Stack.Screen options={{ title: t('assistance.title'), headerShown: false }} />
       <Screen scroll={false}>
         <FlatList
           data={requests}
@@ -150,9 +152,9 @@ export default function AssistanceScreen() {
           onEndReachedThreshold={0.4}
           ListHeaderComponent={
             <View style={styles.header}>
-              <Text style={styles.title}>Assistance</Text>
+              <Text style={styles.title}>{t('assistance.title')}</Text>
               <Text style={styles.subtitle}>
-                Search symptoms or request help from our team.
+                {t('assistance.subtitle')}
               </Text>
 
               <View
@@ -175,28 +177,28 @@ export default function AssistanceScreen() {
                     />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.helpTitle}>Search by symptom</Text>
+                    <Text style={styles.helpTitle}>{t('assistance.searchBySymptom')}</Text>
                     <Text style={styles.helpSub}>
-                      e.g. “won’t start”, “warning light”, “overheating”
+                      {t('assistance.symptomExample')}
                     </Text>
                   </View>
                 </View>
                 <SearchInput
-                  placeholder="Describe the symptom…"
+                  placeholder={t('assistance.symptomPlaceholder')}
                   value={symptomSearch}
                   onChangeText={setSymptomSearch}
                 />
                 {problemsState.state.status === 'loading' ? (
-                  <LoadingView label="Loading common problems…" />
+                  <LoadingView label={t('assistance.loadingProblems')} />
                 ) : problemsState.state.status === 'error' ? (
                   <Text style={styles.helpEmpty}>
-                    Common problems are unavailable right now.
+                    {t('assistance.problemsUnavailable')}
                   </Text>
                 ) : problemMatches.length === 0 ? (
                   <Text style={styles.helpEmpty}>
                     {symptomSearch.trim()
-                      ? 'No matching problems found. Try different words or request assistance below.'
-                      : 'No common problems published yet.'}
+                      ? t('assistance.noMatchingProblems')
+                      : t('assistance.noProblemsYet')}
                   </Text>
                 ) : (
                   problemMatches.map((p) => (
@@ -206,14 +208,14 @@ export default function AssistanceScreen() {
               </View>
 
               <View style={styles.sectionHead}>
-                <Text style={styles.sectionTitle}>My requests</Text>
+                <Text style={styles.sectionTitle}>{t('assistance.myRequests')}</Text>
                 <Pressable
                   onPress={() => router.push('/assistance/new')}
                   accessibilityRole="button"
                   hitSlop={8}
                 >
                   <Text style={[styles.newLink, { color: colors.primary }]}>
-                    + New request
+                    {t('assistance.newRequest')}
                   </Text>
                 </Pressable>
               </View>
@@ -224,28 +226,28 @@ export default function AssistanceScreen() {
               >
                 {STATUS_FILTERS.map((f) => (
                   <Chip
-                    key={f.label}
-                    label={f.label}
+                    key={f.labelKey}
+                    label={t(f.labelKey)}
                     active={status === f.value}
                     onPress={() => setStatus(f.value)}
                   />
                 ))}
               </ScrollView>
               <Button
-                title="Request mechanic assistance"
+                title={t('assistance.requestMechanic')}
                 onPress={() => router.push('/assistance/new')}
               />
             </View>
           }
           ListFooterComponent={
             loadingMore ? (
-              <LoadingView label="Loading more…" />
+              <LoadingView label={t('common.loadingMore')} />
             ) : undefined
           }
           renderItem={({ item }) => (
             <ListItem
               title={item.description.slice(0, 80)}
-              subtitle={`Submitted ${formatDate(item.createdAt)}`}
+              subtitle={`${t('assistance.submittedPrefix')} ${formatDate(item.createdAt, language)}`}
               icon={
                 <Ionicons
                   name="construct"
@@ -261,7 +263,7 @@ export default function AssistanceScreen() {
 
         {state.status === 'loading' ? (
           <View style={styles.stateWrap}>
-            <LoadingView label="Loading requests…" />
+            <LoadingView label={t('assistance.loadingRequests')} />
           </View>
         ) : null}
         {state.status === 'error' ? (
@@ -272,8 +274,8 @@ export default function AssistanceScreen() {
         {state.status === 'success' && requests.length === 0 ? (
           <View style={styles.stateWrap}>
             <EmptyView
-              title="No requests yet"
-              subtitle="Tap “Request mechanic assistance” when you need help."
+              title={t('assistance.noRequestsYet')}
+              subtitle={t('assistance.noRequestsSub')}
               icon="construct-outline"
             />
           </View>
