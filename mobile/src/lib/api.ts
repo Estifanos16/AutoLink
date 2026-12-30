@@ -16,6 +16,14 @@ interface RequestOptions {
   token?: string;
 }
 
+// Active UI language, mirrored here by the i18n provider so every request
+// carries Accept-Language without threading it through call sites.
+let apiLanguage: string | undefined;
+
+export function setApiLanguage(lang: string | undefined) {
+  apiLanguage = lang;
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestOptions = {},
@@ -28,6 +36,7 @@ export async function apiRequest<T>(
       method,
       headers: {
         Accept: 'application/json',
+        ...(apiLanguage ? { 'Accept-Language': apiLanguage } : {}),
         ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },

@@ -8,7 +8,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { apiRequest } from '../api';
+import { apiRequest, setApiLanguage } from '../api';
 import { useAuth } from '../auth';
 import type { User } from '../types';
 import en, { type Dictionary } from './en';
@@ -141,6 +141,11 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     (pending && pending.uid === uid ? pending.lang : null) ??
     accountLang ??
     localLang;
+
+  // Mirror the active language into the API client for Accept-Language.
+  useEffect(() => {
+    setApiLanguage(language);
+  }, [language]);
 
   const setLanguage = useCallback(
     (lang: LanguageCode) => {
