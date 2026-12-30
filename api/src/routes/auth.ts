@@ -26,6 +26,7 @@ const userSelect = {
   phone: true,
   role: true,
   isOwner: true,
+  preferredLanguage: true,
   createdAt: true,
   preferredVehicle: {
     select: {
@@ -45,6 +46,7 @@ const toUserDto = (user: UserDto) => ({
   phone: user.phone,
   role: user.role,
   isOwner: user.isOwner,
+  preferredLanguage: user.preferredLanguage,
   vehicle: user.preferredVehicle
     ? {
         id: user.preferredVehicle.id,
@@ -87,6 +89,7 @@ const userDtoJsonSchema = {
     phone: { type: ['string', 'null'] },
     role: { type: 'string', enum: ['DRIVER', 'ADMIN'] },
     isOwner: { type: 'boolean' },
+    preferredLanguage: { type: 'string', enum: ['en', 'am'] },
     vehicle: {
       type: ['object', 'null'],
       properties: {
@@ -105,7 +108,17 @@ const userDtoJsonSchema = {
     },
     createdAt: { type: 'string', format: 'date-time' },
   },
-  required: ['id', 'name', 'email', 'phone', 'role', 'isOwner', 'vehicle', 'createdAt'],
+  required: [
+    'id',
+    'name',
+    'email',
+    'phone',
+    'role',
+    'isOwner',
+    'preferredLanguage',
+    'vehicle',
+    'createdAt',
+  ],
 };
 
 const authResponseJsonSchema = {
@@ -193,6 +206,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           phone: input.phone,
           passwordHash: await hashPassword(input.password),
           vehicleModelId: vehicle.id,
+          preferredLanguage: input.preferredLanguage ?? 'en',
         },
         select: userSelect,
       });
@@ -375,7 +389,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       tags: ['Auth'],
       summary: 'Update the authenticated user profile',
       description:
-        'Only name, email, phone and preferred vehicle may be updated. Role, password and account status cannot be changed here.',
+        'Only name, email, phone, preferred vehicle and language preference may be updated. Role, password and account status cannot be changed here.',
       security: [{ bearerAuth: [] }],
       body: jsonSchema(updateProfileDocSchema),
       response: {
@@ -428,6 +442,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
           ...(input.phone !== undefined ? { phone: input.phone } : {}),
           ...(input.vehicleModelId !== undefined
             ? { vehicleModelId: input.vehicleModelId }
+            : {}),
+          ...(input.preferredLanguage !== undefined
+            ? { preferredLanguage: input.preferredLanguage }
             : {}),
         },
         select: userSelect,
