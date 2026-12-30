@@ -52,6 +52,7 @@ import {
   toSystemDetailDto,
   toSystemDto,
 } from '../lib/knowledge.js';
+import { listCategoryOptions, loadCategoryLabelMap } from '../lib/categories.js';
 
 const paginated = (items: Record<string, unknown>) => ({
   type: 'object',
@@ -76,8 +77,33 @@ const entityParams = {
 
 const langOnlyQuery = z.object({ lang: langQuerySchema });
 
+const categoryOptionJsonSchema = {
+  type: 'object',
+  properties: {
+    value: { type: 'string', description: 'Canonical category value (filter key)' },
+    label: { type: 'string', description: 'Category name in the resolved language' },
+    language: { type: 'string', description: 'Language the label was resolved from' },
+  },
+  required: ['value', 'label', 'language'],
+} as const;
+
+const categoryOptionsResponse = {
+  type: 'object',
+  properties: {
+    data: { type: 'array', items: categoryOptionJsonSchema },
+  },
+  required: ['data'],
+} as const;
+
 function requestLang(request: FastifyRequest, queryLang?: string) {
   return resolveRequestLanguage(queryLang, request.headers['accept-language']);
+}
+
+/** Localize the `category` field of guide link DTOs (model overview). */
+function localizeGuideLinkCategory<
+  T extends { category: string; categoryKey?: string },
+>(link: T, labels: Map<string, string>): T & { categoryKey: string } {
+  return { ...link, categoryKey: link.category, category: labels.get(link.category) ?? link.category };
 }
 
 export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
@@ -312,11 +338,24 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         take: 50,
       });
 
+      const [systemCategoryLabels, guideCategoryLabels] = await Promise.all([
+        loadCategoryLabelMap(
+          'system',
+          systems.map((s) => s.category),
+          lang,
+        ),
+        loadCategoryLabelMap(
+          'guide',
+          guides.map((g) => g.category),
+          lang,
+        ),
+      ]);
+
       return {
         model,
         generations: generations.map(toGenerationDto),
         configurations: configurations.map(toConfigurationDto),
-        systems: systems.map((s) => toSystemDto(s, lang)),
+        systems: systems.map((s) => toSystemDto(s, lang, systemCategoryLabels)),
         procedures: procedures.map((p) => toProcedureDto(p, lang)),
         problems: problems.map((p) => toProblemDto(p, lang)),
         guides: guides.map((g) => {
@@ -326,12 +365,15 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
             tr,
           );
           const { translations, ...rest } = g;
-          return {
-            ...rest,
-            ...localized,
-            publishedAt: g.publishedAt?.toISOString() ?? null,
-            ...resolveContentLanguage(translations, lang),
-          };
+          return localizeGuideLinkCategory(
+            {
+              ...rest,
+              ...localized,
+              publishedAt: g.publishedAt?.toISOString() ?? null,
+              ...resolveContentLanguage(translations, lang),
+            },
+            guideCategoryLabels,
+          );
         }),
         media: media.map((m) => toMediaDto(m, lang)),
       };
@@ -371,7 +413,6 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
                       OR: [
                         { name: { contains: search, mode: 'insensitive' as const } },
                         { description: { contains: search, mode: 'insensitive' as const } },
-                        { category: { contains: search, mode: 'insensitive' as const } },
                       ],
                     },
                   },
@@ -390,8 +431,13 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         }),
         prisma.vehicleSystem.count({ where }),
       ]);
+      const categoryLabels = await loadCategoryLabelMap(
+        'system',
+        data.map((s) => s.category),
+        lang,
+      );
       return {
-        data: data.map((s) => toSystemDto(s, lang)),
+        data: data.map((s) => toSystemDto(s, lang, categoryLabels)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -401,29 +447,23 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: ['Knowledge'],
       summary: 'List vehicle system categories',
-      description: 'Returns the distinct, non-empty categories of active systems.',
+      description:
+        'Returns the distinct, non-empty categories of active systems with display labels resolved for the requested language.',
       security: [],
+      querystring: jsonSchema(langOnlyQuery),
       response: {
-        200: {
-          type: 'object',
-          properties: {
-            data: { type: 'array', items: { type: 'string' } },
-          },
-          required: ['data'],
-        },
+        200: categoryOptionsResponse,
         400: errorJsonSchema,
       },
     },
-    handler: async () => {
-      const rows = await prisma.vehicleSystem.findMany({
-        where: { isActive: true, category: { not: null } },
-        select: { category: true },
-        distinct: ['category'],
+    handler: async (request) => {
+      const { lang: langParam } = langOnlyQuery.parse(request.query ?? {});
+      const lang = requestLang(request, langParam);
+      const data = await listCategoryOptions('system', {
+        lang,
+        activeOnly: true,
       });
-      const categories = rows
-        .map((r) => (r.category as string).trim())
-        .filter((c) => c.length > 0);
-      return { data: [...new Set(categories)].sort((a, b) => a.localeCompare(b)) };
+      return { data };
     },
   });
 
@@ -449,7 +489,12 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         select: systemDetailSelect,
       });
       if (!system) return sendError(reply, 404, 'Not Found', 'System not found');
-      return toSystemDetailDto(system, lang);
+      const categoryLabels = await loadCategoryLabelMap(
+        'system',
+        [system.category],
+        lang,
+      );
+      return toSystemDetailDto(system, lang, categoryLabels);
     },
   });
 

@@ -119,7 +119,6 @@ const systemTranslationSelect = {
   language: true,
   name: true,
   description: true,
-  category: true,
 } as const;
 
 const componentTranslationSelect = {
@@ -225,16 +224,24 @@ export type SystemRow = Prisma.VehicleSystemGetPayload<{
   select: typeof systemSelect;
 }>;
 
-export const toSystemDto = (s: SystemRow, lang: LanguageCode = DEFAULT_LANGUAGE) => {
+export const toSystemDto = (
+  s: SystemRow,
+  lang: LanguageCode = DEFAULT_LANGUAGE,
+  categoryLabels?: Map<string, string>,
+) => {
   const tr = pickTranslation(s.translations, lang);
   const localized = overlayTranslation(
-    { name: s.name, description: s.description, category: s.category },
+    { name: s.name, description: s.description },
     tr,
   );
   return {
     id: s.id,
     slug: s.slug,
     ...localized,
+    // `category` is the display label for the requested language;
+    // `categoryKey` is the canonical English value used for filtering.
+    category: s.category ? (categoryLabels?.get(s.category) ?? s.category) : s.category,
+    categoryKey: s.category,
     isActive: s.isActive,
     componentCount: s._count.components,
     createdAt: s.createdAt.toISOString(),
@@ -249,13 +256,13 @@ export const toSystemAdminDto = (s: SystemRow) => ({
   slug: s.slug,
   description: s.description,
   category: s.category,
+  categoryKey: s.category,
   isActive: s.isActive,
   componentCount: s._count.components,
   translations: s.translations.map((t) => ({
     language: t.language,
     name: t.name,
     description: t.description,
-    category: t.category,
   })),
   availableLanguages: availableLanguages(s.translations),
   createdAt: s.createdAt.toISOString(),
@@ -349,8 +356,9 @@ export type SystemDetailRow = Prisma.VehicleSystemGetPayload<{
 export const toSystemDetailDto = (
   s: SystemDetailRow,
   lang: LanguageCode = DEFAULT_LANGUAGE,
+  categoryLabels?: Map<string, string>,
 ) => ({
-  ...toSystemDto(s, lang),
+  ...toSystemDto(s, lang, categoryLabels),
   components: s.components.map((c) => toComponentDto(c, lang)),
 });
 

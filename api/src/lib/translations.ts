@@ -28,7 +28,7 @@ const CONFIG: Record<TranslationKind, KindConfig> = {
   vehicleSystem: {
     delegate: 'vehicleSystemTranslation',
     fk: 'systemId',
-    fields: ['name', 'description', 'category'],
+    fields: ['name', 'description'],
   },
   vehicleComponent: {
     delegate: 'vehicleComponentTranslation',

@@ -16,6 +16,7 @@ import {
   componentListQuerySchema,
   componentUpdateSchema,
   datasetSourceCreateSchema,
+  langQuerySchema,
   datasetSourceJsonSchema,
   datasetSourceUpdateSchema,
   mediaCreateSchema,
@@ -53,6 +54,14 @@ import {
   toSystemDetailAdminDto,
 } from '../lib/knowledge.js';
 import { syncTranslations } from '../lib/translations.js';
+import {
+  deleteCategoryTranslations,
+  isCategoryScope,
+  listCategoryOptions,
+  listManagedCategories,
+  upsertCategoryTranslation,
+} from '../lib/categories.js';
+import { DEFAULT_LANGUAGE, isLanguageCode } from '../lib/i18n.js';
 
 const paginated = (items: Record<string, unknown>) => ({
   type: 'object',
@@ -155,7 +164,6 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
                       OR: [
                         { name: { contains: search, mode: 'insensitive' as const } },
                         { description: { contains: search, mode: 'insensitive' as const } },
-                        { category: { contains: search, mode: 'insensitive' as const } },
                       ],
                     },
                   },
@@ -256,14 +264,27 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
   app.get('/systems/categories', {
     schema: {
       tags: ['Admin - Knowledge'],
-      summary: 'List distinct system categories (admin)',
-      description: 'Returns the distinct, non-empty categories used by existing systems.',
+      summary: 'List system categories (admin)',
+      description:
+        'Returns categories used by systems plus admin-managed categories, with display labels resolved for the requested language.',
       security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(z.object({ lang: langQuerySchema })),
       response: {
         200: {
           type: 'object',
           properties: {
-            data: { type: 'array', items: { type: 'string' } },
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  value: { type: 'string' },
+                  label: { type: 'string' },
+                  language: { type: 'string' },
+                },
+                required: ['value', 'label', 'language'],
+              },
+            },
           },
           required: ['data'],
         },
@@ -272,18 +293,187 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         403: errorJsonSchema,
       },
     },
-    handler: async () => {
-      const rows = await prisma.vehicleSystem.findMany({
-        where: { category: { not: null } },
-        select: { category: true },
-        distinct: ['category'],
-        orderBy: { category: 'asc' },
+    handler: async (request) => {
+      const { lang } = z.object({ lang: langQuerySchema }).parse(request.query ?? {});
+      const data = await listCategoryOptions('system', {
+        lang: lang ?? DEFAULT_LANGUAGE,
+        includeManaged: true,
       });
-      const categories = rows
-        .map((r) => r.category as string)
-        .map((c) => c.trim())
-        .filter((c) => c.length > 0);
-      return { data: [...new Set(categories)].sort((a, b) => a.localeCompare(b)) };
+      return { data };
+    },
+  });
+
+  // ---------- Category translation management ----------
+
+  const categoryScopeQuery = z.object({ scope: z.string() });
+
+  app.get('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'List managed knowledge categories (admin)',
+      description:
+        'Returns every system/guide category with its stored translations and usage count.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(categoryScopeQuery),
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  category: { type: 'string' },
+                  usageCount: { type: 'integer' },
+                  inUse: { type: 'boolean' },
+                  managed: { type: 'boolean' },
+                  translations: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        language: { type: 'string' },
+                        name: { type: 'string' },
+                      },
+                      required: ['language', 'name'],
+                    },
+                  },
+                },
+                required: ['category', 'usageCount', 'inUse', 'managed', 'translations'],
+              },
+            },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const { scope } = categoryScopeQuery.parse(request.query);
+      if (!isCategoryScope(scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      return { data: await listManagedCategories(scope) };
+    },
+  });
+
+  app.put('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'Upsert a category translation (admin)',
+      description:
+        'Creates or updates the display name for one (scope, category, language). The category string itself is the canonical English value stored on entities.',
+      security: [{ bearerAuth: [] }],
+      body: doc({
+        scope: { type: 'string', enum: ['system', 'guide'] },
+        category: { type: 'string', description: 'Canonical English category value' },
+        language: { type: 'string', description: 'Language code (e.g. "am")' },
+        name: { type: 'string', description: 'Display name in that language' },
+      }),
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                scope: { type: 'string' },
+                category: { type: 'string' },
+                language: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['scope', 'category', 'language', 'name'],
+            },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = z
+        .object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10),
+          name: z.string().trim().min(1).max(120),
+        })
+        .parse(request.body);
+      if (!isCategoryScope(input.scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      if (!isLanguageCode(input.language)) {
+        return sendError(reply, 400, 'Bad Request', `Unsupported language "${input.language}"`);
+      }
+      const row = await upsertCategoryTranslation(
+        prisma,
+        input.scope,
+        input.category,
+        input.language,
+        input.name,
+      );
+      return {
+        data: {
+          scope: row.scope,
+          category: row.category,
+          language: row.language,
+          name: row.name,
+        },
+      };
+    },
+  });
+
+  app.delete('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'Delete category translations (admin)',
+      description:
+        'Removes translation rows for a category. Entities keep their canonical category value; only managed display names are removed. Omit `language` to remove all rows for the category.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(
+        z.object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10).optional(),
+        }),
+      ),
+      response: {
+        200: {
+          type: 'object',
+          properties: { data: { type: 'object', properties: { deleted: { type: 'integer' } } } },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = z
+        .object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10).optional(),
+        })
+        .parse(request.query);
+      if (!isCategoryScope(input.scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      if (input.language && !isLanguageCode(input.language)) {
+        return sendError(reply, 400, 'Bad Request', `Unsupported language "${input.language}"`);
+      }
+      const result = await deleteCategoryTranslations(
+        prisma,
+        input.scope,
+        input.category,
+        input.language,
+      );
+      return { data: { deleted: result.count } };
     },
   });
 

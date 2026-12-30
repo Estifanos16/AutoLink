@@ -19,6 +19,8 @@ import {
   paginatedGuidesResponse,
 } from '../schemas/guides.js';
 import { uuidSchema } from '../schemas/vehicles.js';
+import { listCategoryOptions, loadCategoryLabelMap } from '../lib/categories.js';
+import { langQuerySchema } from '../schemas/knowledge.js';
 
 const guideVehicleSelect = {
   select: {
@@ -52,7 +54,11 @@ const guideSelect = {
 
 type GuideRow = Prisma.GuideGetPayload<{ select: typeof guideSelect }>;
 
-const toGuideDto = (guide: GuideRow, lang: LanguageCode = 'en') => {
+const toGuideDto = (
+  guide: GuideRow,
+  lang: LanguageCode = 'en',
+  categoryLabels?: Map<string, string>,
+) => {
   const tr = guide.translations.find((t) => t.language === lang);
   const localized = overlayTranslation(
     { title: guide.title, summary: guide.summary, content: guide.content },
@@ -62,6 +68,9 @@ const toGuideDto = (guide: GuideRow, lang: LanguageCode = 'en') => {
   return {
     ...rest,
     ...localized,
+    // `category` is the display label; `categoryKey` is the canonical value.
+    category: categoryLabels?.get(guide.category) ?? guide.category,
+    categoryKey: guide.category,
     vehicles: vehicles.map((v) => v.model),
     ...resolveContentLanguage(translations, lang),
   };
@@ -80,26 +89,41 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
     schema: {
       tags: ['Guides'],
       summary: 'List guide categories',
-      description: 'Returns distinct categories of published guides.',
+      description:
+        'Returns distinct categories of published guides with display labels resolved for the requested language.',
       security: [],
+      querystring: jsonSchema(z.object({ lang: langQuerySchema })),
       response: {
         200: {
           type: 'object',
           properties: {
-            data: { type: 'array', items: { type: 'string' } },
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  value: { type: 'string' },
+                  label: { type: 'string' },
+                  language: { type: 'string' },
+                },
+                required: ['value', 'label', 'language'],
+              },
+            },
           },
           required: ['data'],
         },
       },
     },
-    handler: async () => {
-      const rows = await prisma.guide.findMany({
-        where: { isPublished: true },
-        select: { category: true },
-        distinct: ['category'],
-        orderBy: { category: 'asc' },
+    handler: async (request) => {
+      const { lang: langParam } = z
+        .object({ lang: langQuerySchema })
+        .parse(request.query ?? {});
+      const lang = requestLang(request, langParam);
+      const data = await listCategoryOptions('guide', {
+        lang,
+        activeOnly: true,
       });
-      return { data: rows.map((r) => r.category) };
+      return { data };
     },
   });
 
@@ -155,9 +179,14 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
         }),
         prisma.guide.count({ where }),
       ]);
+      const categoryLabels = await loadCategoryLabelMap(
+        'guide',
+        data.map((g) => g.category),
+        lang,
+      );
 
       return {
-        data: data.map((g) => toGuideDto(g, lang)),
+        data: data.map((g) => toGuideDto(g, lang, categoryLabels)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -193,7 +222,12 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
       if (!guide) {
         return sendError(reply, 404, 'Not Found', 'Guide not found');
       }
-      return toGuideDto(guide, lang);
+      const categoryLabels = await loadCategoryLabelMap(
+        'guide',
+        [guide.category],
+        lang,
+      );
+      return toGuideDto(guide, lang, categoryLabels);
     },
   });
 }

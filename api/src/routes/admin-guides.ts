@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma, Role } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
-import { availableLanguages } from '../lib/i18n.js';
+import { availableLanguages, DEFAULT_LANGUAGE } from '../lib/i18n.js';
+import { listCategoryOptions } from '../lib/categories.js';
+import { langQuerySchema } from '../schemas/knowledge.js';
 import { syncTranslations } from '../lib/translations.js';
 import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { requireRole, sendError } from '../plugins/auth.js';
@@ -57,6 +60,7 @@ const toGuideDto = (guide: GuideRow) => {
   const { translations, vehicles, ...rest } = guide;
   return {
     ...rest,
+    categoryKey: guide.category,
     vehicles: vehicles.map((v) => v.model),
     translations: translations.map((t) => ({
       language: t.language,
@@ -96,6 +100,48 @@ function isUniqueViolation(error: unknown): boolean {
 
 export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('preHandler', requireRole(Role.ADMIN));
+
+  app.get('/categories', {
+    schema: {
+      tags: ['Admin - Guides'],
+      summary: 'List guide categories (admin)',
+      description:
+        'Returns categories used by guides plus admin-managed categories, with display labels resolved for the requested language.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(z.object({ lang: langQuerySchema })),
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  value: { type: 'string' },
+                  label: { type: 'string' },
+                  language: { type: 'string' },
+                },
+                required: ['value', 'label', 'language'],
+              },
+            },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request) => {
+      const { lang } = z.object({ lang: langQuerySchema }).parse(request.query ?? {});
+      const data = await listCategoryOptions('guide', {
+        lang: lang ?? DEFAULT_LANGUAGE,
+        includeManaged: true,
+      });
+      return { data };
+    },
+  });
 
   app.get('/', {
     schema: {

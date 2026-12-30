@@ -46,7 +46,6 @@ export function translationsField<S extends z.ZodTypeAny>(item: S) {
 const systemTranslationInput = z.object({
   name: translationText(120),
   description: translationText(2000),
-  category: translationText(60),
 });
 
 const componentTranslationInput = z.object({
@@ -451,7 +450,6 @@ const systemTranslationJson = z.object({
   language: str,
   name: strOrNull,
   description: strOrNull,
-  category: strOrNull,
 });
 
 const componentTranslationJson = z.object({
@@ -493,7 +491,8 @@ export const systemJsonSchema = z.object({
   name: str,
   slug: str,
   description: strOrNull,
-  category: strOrNull,
+  category: strOrNull.describe('Category display label in the resolved language'),
+  categoryKey: strOrNull.describe('Canonical English category value used for filtering'),
   isActive: bool,
   componentCount: z.number().int(),
   createdAt: isoDate,
@@ -644,7 +643,8 @@ export const modelOverviewJsonSchema = z.object({
       title: str,
       slug: str,
       summary: strOrNull,
-      category: str,
+      category: str.describe('Category display label in the resolved language'),
+      categoryKey: str.describe('Canonical English category value'),
       publishedAt: strOrNull,
       language: str.optional(),
       availableLanguages: z.array(str).optional(),

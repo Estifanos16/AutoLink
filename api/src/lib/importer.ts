@@ -12,6 +12,7 @@ import {
 import { brandCreateSchema, modelCreateSchema } from '../schemas/vehicles.js';
 import { guideCreateSchema } from '../schemas/guides.js';
 import { syncTranslations, type TranslationInputMap } from './translations.js';
+import { syncImportedCategoryTranslation } from './categories.js';
 
 type Db = Prisma.TransactionClient | PrismaClient;
 
@@ -134,7 +135,6 @@ const AM_FIELDS: Record<string, LocalizedField[]> = {
   systems: [
     { name: 'name', kind: 'text' },
     { name: 'description', kind: 'text' },
-    { name: 'category', kind: 'text' },
   ],
   components: [
     { name: 'name', kind: 'text' },
@@ -482,21 +482,29 @@ async function importSystems(records: ImportRecord[], ctx: Ctx) {
     // VehicleSystem.name and .slug are both unique — match on either so a
     // name collision can't abort the surrounding transaction.
     const translations = extractAmharic('systems', data);
+    const amCategory = str(data.categoryAm ?? data.category_am);
     const existing = await ctx.db.vehicleSystem.findFirst({
       where: { OR: [{ slug: parsed.data.slug }, { name: ci(parsed.data.name) }] },
     });
     if (existing) {
       if (ctx.updateExisting) {
         if (!ctx.dryRun) {
+          const effectiveCategory = parsed.data.category ?? existing.category;
           await ctx.db.vehicleSystem.update({
             where: { id: existing.id },
             data: {
               name: parsed.data.name,
               description: parsed.data.description ?? existing.description,
-              category: parsed.data.category ?? existing.category,
+              category: effectiveCategory,
             },
           });
           await syncTranslations(ctx.db, 'vehicleSystem', existing.id, translations);
+          await syncImportedCategoryTranslation(
+            ctx.db,
+            'system',
+            effectiveCategory,
+            amCategory,
+          );
         }
         ok(ctx);
       } else {
@@ -507,6 +515,12 @@ async function importSystems(records: ImportRecord[], ctx: Ctx) {
     if (!ctx.dryRun) {
       const created = await ctx.db.vehicleSystem.create({ data: parsed.data });
       await syncTranslations(ctx.db, 'vehicleSystem', created.id, translations);
+      await syncImportedCategoryTranslation(
+        ctx.db,
+        'system',
+        parsed.data.category,
+        amCategory,
+      );
     }
     ok(ctx);
   }
@@ -809,6 +823,7 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
     }
 
     const translations = extractAmharic('guides', data);
+    const amCategory = str(data.categoryAm ?? data.category_am);
     const existing = await ctx.db.guide.findUnique({ where: { slug: parsed.data.slug } });
     if (existing) {
       if (ctx.updateExisting) {
@@ -823,6 +838,12 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
             },
           });
           await syncTranslations(ctx.db, 'guide', existing.id, translations);
+          await syncImportedCategoryTranslation(
+            ctx.db,
+            'guide',
+            parsed.data.category,
+            amCategory,
+          );
           if (modelIds.length) {
             await syncLinks(ctx.db, 'guideVehicle', 'guideId', existing.id, modelIds);
           }
@@ -838,6 +859,12 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
         data: { ...parsed.data, slug: parsed.data.slug ?? slug, isPublished: false },
       });
       await syncTranslations(ctx.db, 'guide', created.id, translations);
+      await syncImportedCategoryTranslation(
+        ctx.db,
+        'guide',
+        parsed.data.category,
+        amCategory,
+      );
       if (modelIds.length) {
         await syncLinks(ctx.db, 'guideVehicle', 'guideId', created.id, modelIds);
       }
