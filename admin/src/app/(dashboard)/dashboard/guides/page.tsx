@@ -5,6 +5,7 @@ import { useApi } from '@/lib/client-api';
 import { useI18n } from '@/lib/i18n';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import { inputCls } from '@/lib/knowledge';
+import type { CategoryOption } from '@/lib/knowledge';
 
 interface GuideVehicle {
   id: string;
@@ -18,6 +19,7 @@ interface Guide {
   slug: string;
   summary: string | null;
   category: string;
+  categoryKey?: string | null;
   isPublished: boolean;
   publishedAt: string | null;
   updatedAt: string;
@@ -37,7 +39,8 @@ interface Paged<T> {
 
 export default function GuidesPage() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -81,6 +84,20 @@ export default function GuidesPage() {
     const timer = setTimeout(() => void load(), 250);
     return () => clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ data: CategoryOption[] }>('admin/guides/categories', {
+      query: { lang },
+    })
+      .then((res) => {
+        if (!cancelled) setCategories(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [api, lang]);
 
   useEffect(() => {
     let cancelled = false;
@@ -176,13 +193,22 @@ export default function GuidesPage() {
                   required
                   className={fieldCls}
                 />
-                <input
+                <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
-                  placeholder={t('guides.category')}
                   required
                   className={fieldCls}
-                />
+                  aria-label={t('guides.category')}
+                >
+                  <option value="" disabled>
+                    {t('guides.selectCategory')}
+                  </option>
+                  {categories.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
               </div>
               <input
                 value={summary}
@@ -278,7 +304,10 @@ export default function GuidesPage() {
                   <p className="font-medium">{g.title}</p>
                   <p className="text-xs text-slate-400">/{g.slug}</p>
                 </td>
-                <td className="px-4 py-3 text-slate-600">{g.category}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {categories.find((c) => c.value === (g.categoryKey ?? g.category))?.label ??
+                    g.category}
+                </td>
                 <td className="px-4 py-3 text-slate-600">
                   {g.vehicles.length === 0
                     ? t('common.dash')

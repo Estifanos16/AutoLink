@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { useI18n } from '@/lib/i18n';
-import type { Paged, SystemEntry } from '@/lib/knowledge';
+import type { CategoryOption, Paged, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
 import {
   autoSlugsFor,
@@ -40,12 +40,12 @@ const viewBtnCls = (active: boolean) =>
 
 export default function SystemsPanel() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [view, setView] = useState<'add' | 'list'>('add');
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   const [allSystems, setAllSystems] = useState<SystemEntry[]>([]);
   const [total, setTotal] = useState(0);
-  const [categories, setCategories] = useState<string[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -79,7 +79,9 @@ export default function SystemsPanel() {
             category: categoryFilter || undefined,
           },
         }),
-        api<{ data: string[] }>('admin/knowledge/systems/categories'),
+        api<{ data: CategoryOption[] }>('admin/knowledge/systems/categories', {
+          query: { lang },
+        }),
       ]);
       setError(null);
       setSystems(res.data);
@@ -88,7 +90,7 @@ export default function SystemsPanel() {
     } catch (e) {
       setError(e instanceof Error ? e.message : t('knowledge.systems.failedLoad'));
     }
-  }, [api, search, categoryFilter, t]);
+  }, [api, search, categoryFilter, lang, t]);
 
   // Unfiltered list used only for bulk-entry duplicate detection.
   const loadAll = useCallback(async () => {
@@ -183,6 +185,12 @@ export default function SystemsPanel() {
   }
 
   const filtersActive = search.length > 0 || categoryFilter.length > 0;
+
+  const categoryLabel = useCallback(
+    (value: string | null | undefined) =>
+      categories.find((c) => c.value === value)?.label ?? value ?? '',
+    [categories],
+  );
 
   async function submitBulk() {
     setTouched(true);
@@ -315,8 +323,8 @@ export default function SystemsPanel() {
               >
                 <option value="">{t('knowledge.systems.selectCategory')}</option>
                 {categories.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
+                  <option key={c.value} value={c.value}>
+                    {c.label}
                   </option>
                 ))}
               </select>
@@ -413,7 +421,7 @@ export default function SystemsPanel() {
                         <td className="px-3 py-2 font-mono text-xs text-slate-600">
                           {d.slug || <span className="text-red-500">{t('common.missing')}</span>}
                         </td>
-                        <td className="px-3 py-2 text-slate-600">{category || t('common.dash')}</td>
+                        <td className="px-3 py-2 text-slate-600">{categoryLabel(category) || t('common.dash')}</td>
                         <td className="max-w-md truncate px-3 py-2 text-slate-600" title={d.description ?? ''}>
                           {d.description ?? t('common.dash')}
                         </td>
@@ -480,8 +488,8 @@ export default function SystemsPanel() {
             >
               <option value="">{t('common.allCategories')}</option>
               {categories.map((c) => (
-                <option key={c} value={c}>
-                  {c}
+                <option key={c.value} value={c.value}>
+                  {c.label}
                 </option>
               ))}
             </select>
@@ -517,7 +525,7 @@ export default function SystemsPanel() {
                   <tr key={s.id}>
                     <td className="px-4 py-3 font-medium">{s.name}</td>
                     <td className="px-4 py-3 text-slate-500">{s.slug}</td>
-                    <td className="px-4 py-3 text-slate-600">{s.category ?? t('common.dash')}</td>
+                    <td className="px-4 py-3 text-slate-600">{categoryLabel(s.category) || t('common.dash')}</td>
                     <td className="px-4 py-3 text-slate-600">{s.componentCount}</td>
                     <td className="px-4 py-3">
                       <span className={badgeCls(s.isActive)}>{statusLabel(s.isActive)}</span>
