@@ -79,6 +79,9 @@ conventions.
   English-only content and remain editable later in the dashboard.
 - `updateExisting` updates the English base fields; Amharic columns on
   an existing record update only the fields present in that row.
+- `categoryAm` / `category_am` (systems and guides only) set the shared
+  category display name — one Amharic label per canonical English
+  category, managed under Knowledge → Categories in the dashboard.
 - See `guides.template.csv` and `media.template.csv` for examples.
 - Vehicle taxonomy files (brands/models/generations/configurations) are
   not localized — they are shared across languages.

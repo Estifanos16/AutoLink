@@ -37,15 +37,35 @@ Non-default languages are stored in per-entity translation tables:
 
 | Translation table                  | Localized fields                                                        |
 | ---------------------------------- | ------------------------------------------------------------------------ |
-| `VehicleSystemTranslation`         | `name`, `description`, `category`                                        |
+| `VehicleSystemTranslation`         | `name`, `description`                                                  |
 | `VehicleComponentTranslation`      | `name`, `description`, `purpose`, `location`                             |
 | `GuideTranslation`                 | `title`, `summary`, `content`                                            |
 | `MaintenanceProcedureTranslation`  | `title`, `summary`, `content`, `safetyNotes`                             |
 | `VehicleProblemTranslation`        | `title`, `summary`, `symptoms`, `possibleCauses`, `diagnosticSteps`, `repairGuidance`, `safetyWarnings` |
 | `MediaAssetTranslation`            | `title`, `description`, `altText`                                        |
+| `KnowledgeCategoryTranslation`     | category display `name` (keyed by `scope` + canonical `category`)       |
 
-Each translation row is unique on `(ownerId, language)`. Array fields use
-PostgreSQL `text[]`, matching the base tables.
+Each entity translation row is unique on `(ownerId, language)`. Array fields
+use PostgreSQL `text[]`, matching the base tables.
+
+### Category translations
+
+`VehicleSystem.category` and `Guide.category` are shared classifications,
+not per-record prose, so their labels live in
+`KnowledgeCategoryTranslation` keyed by `(scope, category, language)` where
+`scope` is `system` or `guide`. The stored `category` string remains the
+canonical English value: it is the filter key, appears in `categoryKey` on
+localized DTOs, and keeps IDs/relations unchanged. The `category` field on
+public DTOs carries the resolved display label for the requested language,
+falling back to the `en` row and then to the canonical string.
+
+Category endpoints (`GET /knowledge/systems/categories`,
+`GET /guides/categories`, and the admin equivalents) return
+`{ value, label, language }` options; clients filter by `value` and render
+`label`. Admins manage names via `GET/PUT/DELETE
+/admin/knowledge/categories` and the dashboard's Categories tab. CSV
+imports accept `categoryAm`/`category_am` columns for both systems and
+guides.
 
 ### Why translation tables (not JSONB or duplicated columns)
 
@@ -124,6 +144,10 @@ registration, and updatable via `PATCH /auth/me`.
    field — partially translated records are valid.
 5. Bulk/CSV imports accept `*Am` / `*_am` column suffixes alongside the
    English columns; see the dataset README for templates.
+6. Category names are managed centrally in Knowledge → Categories: pick the
+   scope (systems or guides), add the canonical English name, and fill in
+   the Amharic name. The same Amharic label is shared by every record using
+   that category.
 
 Existing English-only records stay published and editable; missing
 Amharic translations never unpublish content.
