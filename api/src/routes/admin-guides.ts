@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { Prisma, Role } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
+import { availableLanguages } from '../lib/i18n.js';
+import { syncTranslations } from '../lib/translations.js';
 import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { requireRole, sendError } from '../plugins/auth.js';
 import {
@@ -44,12 +46,27 @@ const guideSelect = {
   createdAt: true,
   updatedAt: true,
   vehicles: guideVehicleSelect,
+  translations: {
+    select: { language: true, title: true, summary: true, content: true },
+  },
 } as const;
 
-const toGuideDto = <T extends { vehicles: { model: unknown }[] }>(guide: T) => ({
-  ...guide,
-  vehicles: guide.vehicles.map((v) => v.model),
-});
+type GuideRow = Prisma.GuideGetPayload<{ select: typeof guideSelect }>;
+
+const toGuideDto = (guide: GuideRow) => {
+  const { translations, vehicles, ...rest } = guide;
+  return {
+    ...rest,
+    vehicles: vehicles.map((v) => v.model),
+    translations: translations.map((t) => ({
+      language: t.language,
+      title: t.title,
+      summary: t.summary,
+      content: t.content,
+    })),
+    availableLanguages: availableLanguages(translations),
+  };
+};
 
 function slugify(text: string): string {
   return text
@@ -108,6 +125,16 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
               OR: [
                 { title: { contains: search, mode: 'insensitive' as const } },
                 { content: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { title: { contains: search, mode: 'insensitive' as const } },
+                        { content: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -185,20 +212,23 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       // Explicit slugs are used verbatim (duplicates -> 409); omitted slugs
       // are generated from the title with automatic deduplication.
       const slug = input.slug ?? (await uniqueSlug(slugify(input.title)));
+      const { translations, ...data } = input;
 
       try {
         const guide = await prisma.guide.create({
           data: {
-            title: input.title,
+            ...data,
             slug,
-            summary: input.summary,
-            content: input.content,
-            category: input.category,
             authorId: request.user.sub,
           },
           select: guideSelect,
         });
-        return reply.code(201).send(toGuideDto(guide));
+        await syncTranslations(prisma, 'guide', guide.id, translations);
+        const fresh = await prisma.guide.findUniqueOrThrow({
+          where: { id: guide.id },
+          select: guideSelect,
+        });
+        return reply.code(201).send(toGuideDto(fresh));
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A guide with this slug already exists');
@@ -241,18 +271,24 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       }
 
       try {
+        const { translations, ...fields } = input;
         const updated = await prisma.guide.update({
           where: { id },
           data: {
-            ...(input.title !== undefined ? { title: input.title } : {}),
-            ...(input.slug !== undefined ? { slug: input.slug } : {}),
-            ...(input.summary !== undefined ? { summary: input.summary } : {}),
-            ...(input.content !== undefined ? { content: input.content } : {}),
-            ...(input.category !== undefined ? { category: input.category } : {}),
+            ...(fields.title !== undefined ? { title: fields.title } : {}),
+            ...(fields.slug !== undefined ? { slug: fields.slug } : {}),
+            ...(fields.summary !== undefined ? { summary: fields.summary } : {}),
+            ...(fields.content !== undefined ? { content: fields.content } : {}),
+            ...(fields.category !== undefined ? { category: fields.category } : {}),
           },
           select: guideSelect,
         });
-        return toGuideDto(updated);
+        await syncTranslations(prisma, 'guide', id, translations);
+        const fresh = await prisma.guide.findUniqueOrThrow({
+          where: { id },
+          select: guideSelect,
+        });
+        return toGuideDto(fresh);
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A guide with this slug already exists');
