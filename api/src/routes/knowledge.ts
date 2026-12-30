@@ -1,5 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import {
+  overlayTranslation,
+  resolveContentLanguage,
+  resolveRequestLanguage,
+} from '../lib/i18n.js';
 import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { sendError } from '../plugins/auth.js';
 import {
@@ -12,6 +18,7 @@ import {
   configurationListQuerySchema,
   generationListQuerySchema,
   knowledgeListQuerySchema,
+  langQuerySchema,
   mediaListQuerySchema,
   systemListQuerySchema,
 } from '../schemas/knowledge.js';
@@ -66,6 +73,12 @@ const entityParams = {
   properties: { id: { type: 'string', format: 'uuid' } },
   required: ['id'],
 } as const;
+
+const langOnlyQuery = z.object({ lang: langQuerySchema });
+
+function requestLang(request: FastifyRequest, queryLang?: string) {
+  return resolveRequestLanguage(queryLang, request.headers['accept-language']);
+}
 
 export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
   // ---------- Vehicle generations & configurations (public) ----------
@@ -201,6 +214,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         'Returns the model plus its generations, configurations, published procedures and problems linked to it, linked published guides, active systems and related media references.',
       security: [],
       params: entityParams,
+      querystring: jsonSchema(langOnlyQuery),
       response: {
         200: jsonSchema(modelOverviewJsonSchema),
         400: errorJsonSchema,
@@ -209,6 +223,8 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
     },
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
+      const { lang: langParam } = langOnlyQuery.parse(request.query);
+      const lang = requestLang(request, langParam);
 
       const model = await prisma.vehicleModel.findFirst({
         where: { id, isActive: true, brand: { isActive: true } },
@@ -269,6 +285,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
               summary: true,
               category: true,
               publishedAt: true,
+              translations: {
+                select: { language: true, title: true, summary: true },
+              },
             },
             orderBy: { publishedAt: 'desc' },
             take: 50,
@@ -297,14 +316,24 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         model,
         generations: generations.map(toGenerationDto),
         configurations: configurations.map(toConfigurationDto),
-        systems: systems.map((s) => toSystemDto(s)),
-        procedures: procedures.map(toProcedureDto),
-        problems: problems.map(toProblemDto),
-        guides: guides.map((g) => ({
-          ...g,
-          publishedAt: g.publishedAt?.toISOString() ?? null,
-        })),
-        media: media.map(toMediaDto),
+        systems: systems.map((s) => toSystemDto(s, lang)),
+        procedures: procedures.map((p) => toProcedureDto(p, lang)),
+        problems: problems.map((p) => toProblemDto(p, lang)),
+        guides: guides.map((g) => {
+          const tr = g.translations.find((t) => t.language === lang);
+          const localized = overlayTranslation(
+            { title: g.title, summary: g.summary },
+            tr,
+          );
+          const { translations, ...rest } = g;
+          return {
+            ...rest,
+            ...localized,
+            publishedAt: g.publishedAt?.toISOString() ?? null,
+            ...resolveContentLanguage(translations, lang),
+          };
+        }),
+        media: media.map((m) => toMediaDto(m, lang)),
       };
     },
   });
@@ -323,8 +352,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, isActive, category, search } =
+      const { page, pageSize, isActive, category, search, lang: langParam } =
         systemListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
       const where = {
         isActive: isActive ?? true,
         ...(category ? { category } : {}),
@@ -335,6 +365,17 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
                 { slug: { contains: search, mode: 'insensitive' as const } },
                 { description: { contains: search, mode: 'insensitive' as const } },
                 { category: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { name: { contains: search, mode: 'insensitive' as const } },
+                        { description: { contains: search, mode: 'insensitive' as const } },
+                        { category: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -350,7 +391,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         prisma.vehicleSystem.count({ where }),
       ]);
       return {
-        data: data.map((s) => toSystemDto(s)),
+        data: data.map((s) => toSystemDto(s, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -392,6 +433,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       summary: 'Get a system with its components',
       security: [],
       params: entityParams,
+      querystring: jsonSchema(langOnlyQuery),
       response: {
         200: jsonSchema(systemDetailJsonSchema),
         400: errorJsonSchema,
@@ -400,12 +442,14 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
     },
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
+      const { lang: langParam } = langOnlyQuery.parse(request.query ?? {});
+      const lang = requestLang(request, langParam);
       const system = await prisma.vehicleSystem.findFirst({
         where: { id, isActive: true },
         select: systemDetailSelect,
       });
       if (!system) return sendError(reply, 404, 'Not Found', 'System not found');
-      return toSystemDetailDto(system);
+      return toSystemDetailDto(system, lang);
     },
   });
 
@@ -421,8 +465,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, systemId, isActive, search } =
+      const { page, pageSize, systemId, isActive, search, lang: langParam } =
         componentListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
       const where = {
         isActive: isActive ?? true,
         ...(systemId ? { systemId } : {}),
@@ -432,6 +477,18 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
               OR: [
                 { name: { contains: search, mode: 'insensitive' as const } },
                 { description: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { name: { contains: search, mode: 'insensitive' as const } },
+                        { description: { contains: search, mode: 'insensitive' as const } },
+                        { purpose: { contains: search, mode: 'insensitive' as const } },
+                        { location: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -447,7 +504,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         prisma.vehicleComponent.count({ where }),
       ]);
       return {
-        data: data.map(toComponentDto),
+        data: data.map((c) => toComponentDto(c, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -470,6 +527,16 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
           OR: [
             { title: { contains: q.search, mode: 'insensitive' as const } },
             { summary: { contains: q.search, mode: 'insensitive' as const } },
+            {
+              translations: {
+                some: {
+                  OR: [
+                    { title: { contains: q.search, mode: 'insensitive' as const } },
+                    { summary: { contains: q.search, mode: 'insensitive' as const } },
+                  ],
+                },
+              },
+            },
           ],
         }
       : {}),
@@ -487,7 +554,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, ...filters } = knowledgeListQuerySchema.parse(request.query);
+      const { page, pageSize, lang: langParam, ...filters } =
+        knowledgeListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
       const where = knowledgeWhere(filters);
       const [data, total] = await Promise.all([
         prisma.maintenanceProcedure.findMany({
@@ -500,7 +569,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         prisma.maintenanceProcedure.count({ where }),
       ]);
       return {
-        data: data.map(toProcedureDto),
+        data: data.map((p) => toProcedureDto(p, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -518,7 +587,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, ...filters } = knowledgeListQuerySchema.parse(request.query);
+      const { page, pageSize, lang: langParam, ...filters } =
+        knowledgeListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
       const where = knowledgeWhere(filters);
       const [data, total] = await Promise.all([
         prisma.vehicleProblem.findMany({
@@ -531,7 +602,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         prisma.vehicleProblem.count({ where }),
       ]);
       return {
-        data: data.map(toProblemDto),
+        data: data.map((p) => toProblemDto(p, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -551,8 +622,9 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, ownerType, ownerId, type, isActive } =
+      const { page, pageSize, ownerType, ownerId, type, isActive, lang: langParam } =
         mediaListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
       const where = {
         isActive: isActive ?? true,
         ...(ownerType ? { ownerType } : {}),
@@ -570,7 +642,7 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
         prisma.mediaAsset.count({ where }),
       ]);
       return {
-        data: data.map(toMediaDto),
+        data: data.map((m) => toMediaDto(m, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },

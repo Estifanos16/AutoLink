@@ -1,8 +1,20 @@
 import { z } from 'zod';
+import { SUPPORTED_LANGUAGES } from '../lib/i18n.js';
+import { translationsField } from './knowledge.js';
 import {
   errorJsonSchema,
   paginationMetaJsonSchema,
 } from './vehicles.js';
+
+const langQuery = z.enum(SUPPORTED_LANGUAGES).optional();
+
+const translationText = (max: number) => z.string().trim().max(max).nullish();
+
+const guideTranslationInput = z.object({
+  title: translationText(200),
+  summary: translationText(500),
+  content: translationText(50000),
+});
 
 export const guideListQuerySchema = z.object({
   page: z.coerce.number().int().min(1).default(1),
@@ -10,6 +22,7 @@ export const guideListQuerySchema = z.object({
   search: z.string().trim().min(1).max(100).optional(),
   category: z.string().trim().min(1).max(50).optional(),
   modelId: z.uuid('Invalid model ID').optional(),
+  lang: langQuery,
 });
 
 export const guideCreateSchema = z.object({
@@ -24,6 +37,7 @@ export const guideCreateSchema = z.object({
   summary: z.string().trim().max(500).optional(),
   content: z.string().trim().min(1).max(50000),
   category: z.string().trim().min(1).max(50),
+  translations: translationsField(guideTranslationInput).optional(),
 });
 
 export const guideUpdateSchema = z
@@ -39,6 +53,7 @@ export const guideUpdateSchema = z
     summary: z.string().trim().max(500).nullable().optional(),
     content: z.string().trim().min(1).max(50000).optional(),
     category: z.string().trim().min(1).max(50).optional(),
+    translations: translationsField(guideTranslationInput).optional(),
   })
   .refine(
     (d) =>
@@ -46,7 +61,8 @@ export const guideUpdateSchema = z
       d.slug !== undefined ||
       d.summary !== undefined ||
       d.content !== undefined ||
-      d.category !== undefined,
+      d.category !== undefined ||
+      d.translations !== undefined,
     { message: 'At least one field must be provided' },
   );
 
@@ -77,6 +93,10 @@ export const guideListDocSchema = z.object({
   search: z.string().optional().describe('Search guide title and content'),
   category: z.string().optional().describe('Filter by category'),
   modelId: z.string().uuid().optional().describe('Filter by linked vehicle model ID'),
+  lang: z
+    .enum(SUPPORTED_LANGUAGES)
+    .optional()
+    .describe('Content language (en, am). Falls back to Accept-Language header, then en.'),
 });
 
 export const adminGuideListDocSchema = z.object({
@@ -100,6 +120,10 @@ export const guideWriteDocSchema = z.object({
   summary: z.string().nullable().optional(),
   content: z.string().optional().describe('Guide body (required on create)'),
   category: z.string().optional().describe('Category name'),
+  translations: z
+    .record(z.string(), z.record(z.string(), z.any()))
+    .optional()
+    .describe('Optional translations keyed by language code (e.g. "am")'),
 });
 
 export const guideStatusDocSchema = z.object({
@@ -143,6 +167,25 @@ export const guideJsonSchema = {
     },
     createdAt: { type: 'string', format: 'date-time' },
     updatedAt: { type: 'string', format: 'date-time' },
+    language: { type: 'string', description: 'Resolved content language' },
+    availableLanguages: {
+      type: 'array',
+      items: { type: 'string' },
+      description: 'Languages with content for this guide',
+    },
+    translations: {
+      type: 'array',
+      description: 'Admin only: all stored translations',
+      items: {
+        type: 'object',
+        properties: {
+          language: { type: 'string' },
+          title: { type: ['string', 'null'] },
+          summary: { type: ['string', 'null'] },
+          content: { type: ['string', 'null'] },
+        },
+      },
+    },
   },
   required: [
     'id',

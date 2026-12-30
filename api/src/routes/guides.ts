@@ -1,5 +1,14 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { Prisma } from '@prisma/client';
+import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
+import {
+  overlayTranslation,
+  resolveContentLanguage,
+  resolveRequestLanguage,
+  type LanguageCode,
+} from '../lib/i18n.js';
+import { SUPPORTED_LANGUAGES } from '../lib/i18n.js';
 import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
 import { sendError } from '../plugins/auth.js';
 import {
@@ -36,12 +45,35 @@ const guideSelect = {
   createdAt: true,
   updatedAt: true,
   vehicles: guideVehicleSelect,
+  translations: {
+    select: { language: true, title: true, summary: true, content: true },
+  },
 } as const;
 
-const toGuideDto = <T extends { vehicles: { model: unknown }[] }>(guide: T) => ({
-  ...guide,
-  vehicles: guide.vehicles.map((v) => v.model),
+type GuideRow = Prisma.GuideGetPayload<{ select: typeof guideSelect }>;
+
+const toGuideDto = (guide: GuideRow, lang: LanguageCode = 'en') => {
+  const tr = guide.translations.find((t) => t.language === lang);
+  const localized = overlayTranslation(
+    { title: guide.title, summary: guide.summary, content: guide.content },
+    tr,
+  );
+  const { translations, vehicles, ...rest } = guide;
+  return {
+    ...rest,
+    ...localized,
+    vehicles: vehicles.map((v) => v.model),
+    ...resolveContentLanguage(translations, lang),
+  };
+};
+
+const langOnlyQuery = z.object({
+  lang: z.enum(SUPPORTED_LANGUAGES).optional(),
 });
+
+function requestLang(request: FastifyRequest, queryLang?: string) {
+  return resolveRequestLanguage(queryLang, request.headers['accept-language']);
+}
 
 export async function guideRoutes(app: FastifyInstance): Promise<void> {
   app.get('/categories', {
@@ -85,8 +117,9 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
-      const { page, pageSize, search, category, modelId } =
+      const { page, pageSize, search, category, modelId, lang: langParam } =
         guideListQuerySchema.parse(request.query);
+      const lang = requestLang(request, langParam);
 
       const where = {
         isPublished: true,
@@ -97,6 +130,16 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
               OR: [
                 { title: { contains: search, mode: 'insensitive' as const } },
                 { content: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { title: { contains: search, mode: 'insensitive' as const } },
+                        { content: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -114,7 +157,7 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
       ]);
 
       return {
-        data: data.map(toGuideDto),
+        data: data.map((g) => toGuideDto(g, lang)),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -130,6 +173,7 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
         properties: { id: { type: 'string', format: 'uuid' } },
         required: ['id'],
       },
+      querystring: jsonSchema(langOnlyQuery),
       response: {
         200: guideJsonSchema,
         400: errorJsonSchema,
@@ -138,6 +182,8 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
     },
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
+      const { lang: langParam } = langOnlyQuery.parse(request.query ?? {});
+      const lang = requestLang(request, langParam);
 
       const guide = await prisma.guide.findFirst({
         where: { id, isPublished: true },
@@ -147,7 +193,7 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
       if (!guide) {
         return sendError(reply, 404, 'Not Found', 'Guide not found');
       }
-      return toGuideDto(guide);
+      return toGuideDto(guide, lang);
     },
   });
 }

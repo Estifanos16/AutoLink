@@ -76,12 +76,12 @@ export function resolveRequestLanguage(
  */
 export function overlayTranslation<T extends Record<string, unknown>>(
   base: T,
-  translation: Partial<T> | null | undefined,
+  translation: Record<string, unknown> | null | undefined,
 ): T {
   if (!translation) return base;
   const merged = { ...base };
   for (const key of Object.keys(merged) as (keyof T)[]) {
-    const value = translation[key];
+    const value = (translation as Record<string, unknown>)[key as string];
     if (value !== undefined && value !== null && value !== '') {
       (merged as Record<string, unknown>)[key as string] = value;
     }
@@ -98,4 +98,19 @@ export function availableLanguages(
     if (isLanguageCode(t.language)) codes.add(t.language);
   }
   return [...codes];
+}
+
+/**
+ * Language metadata for a localized response: the resolved language is the
+ * requested one when a translation row exists, otherwise the default.
+ */
+export function resolveContentLanguage(
+  translations: { language: string }[] | undefined,
+  lang: LanguageCode,
+): { language: LanguageCode; availableLanguages: LanguageCode[] } {
+  const hasTranslation = translations?.some((t) => t.language === lang) ?? false;
+  return {
+    language: hasTranslation ? lang : DEFAULT_LANGUAGE,
+    availableLanguages: availableLanguages(translations),
+  };
 }
