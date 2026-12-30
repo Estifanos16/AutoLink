@@ -102,8 +102,8 @@ registration, and updatable via `PATCH /auth/me`.
 
 ### Mobile (Expo)
 
-- `src/lib/i18n.tsx` — `I18nProvider` backed by AsyncStorage, `useI18n()`,
-  `en`/`am` dictionaries.
+- `src/lib/i18n/` — `LanguageProvider`, `useI18n()` hook, `en`/`am`
+  dictionaries, `LANGUAGES`/`LANGUAGE_LABELS` constants.
 - The API client sends `Accept-Language` automatically; detail screens may
   pass an explicit `lang` for the per-content override.
 - Registration includes a language selector whose choice is submitted as
@@ -111,6 +111,22 @@ registration, and updatable via `PATCH /auth/me`.
 - Settings → Language updates the account preference and local storage.
 - Per-content language selectors live on detail screens only; they fetch
   with an explicit `lang` and reset to the system language on the next item.
+
+## Admin workflow for bilingual content
+
+1. Sign in and pick a dashboard language from the header selector (or
+   Settings). This only changes the interface language.
+2. Open a knowledge entity (system, component, guide, procedure, problem,
+   media) or use bulk entry.
+3. Each form shows **English** and **አማርኛ** tabs/sections. Fill in both;
+   fields are independent so switching tabs never loses input.
+4. Leave a translation field empty to keep the English fallback for that
+   field — partially translated records are valid.
+5. Bulk/CSV imports accept `*Am` / `*_am` column suffixes alongside the
+   English columns; see the dataset README for templates.
+
+Existing English-only records stay published and editable; missing
+Amharic translations never unpublish content.
 
 ## Typography
 
