@@ -37,30 +37,31 @@ enum ImportStatus {
 }
 
 model User {
-  id           String              @id @default(uuid()) @db.Uuid
-  name         String
-  email        String?             @unique
-  phone        String?             @unique
-  passwordHash String
-  role         Role                @default(DRIVER)
-  isActive     Boolean             @default(true)
-  isOwner      Boolean             @default(false)
-  vehicleModelId String?           @db.Uuid
-  createdAt    DateTime            @default(now())
-  updatedAt    DateTime            @updatedAt
+  id                String   @id @default(uuid()) @db.Uuid
+  name              String
+  email             String?  @unique
+  phone             String?  @unique
+  passwordHash      String
+  role              Role     @default(DRIVER)
+  isActive          Boolean  @default(true)
+  isOwner           Boolean  @default(false)
+  vehicleModelId    String?  @db.Uuid
+  preferredLanguage String   @default("en")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
 
   assistanceRequests AssistanceRequest[]
-  guides              Guide[]
-  importBatches       ImportBatch[]
-  preferredVehicle    VehicleModel?  @relation(fields: [vehicleModelId], references: [id], onDelete: SetNull)
+  guides             Guide[]
+  importBatches      ImportBatch[]
+  preferredVehicle   VehicleModel?       @relation(fields: [vehicleModelId], references: [id], onDelete: SetNull)
 }
 
 model VehicleBrand {
-  id        String         @id @default(uuid()) @db.Uuid
-  name      String         @unique
-  isActive  Boolean        @default(true)
-  createdAt DateTime       @default(now())
-  updatedAt DateTime       @updatedAt
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   models VehicleModel[]
 
@@ -68,21 +69,21 @@ model VehicleBrand {
 }
 
 model VehicleModel {
-  id          String       @id @default(uuid()) @db.Uuid
+  id          String   @id @default(uuid()) @db.Uuid
   name        String
   description String?
-  isActive    Boolean      @default(true)
-  brandId     String       @db.Uuid
-  createdAt   DateTime     @default(now())
-  updatedAt   DateTime     @updatedAt
+  isActive    Boolean  @default(true)
+  brandId     String   @db.Uuid
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  brand VehicleBrand @relation(fields: [brandId], references: [id], onDelete: Cascade)
-  drivers User[]
-  generations VehicleGeneration[]
+  brand          VehicleBrand           @relation(fields: [brandId], references: [id], onDelete: Cascade)
+  drivers        User[]
+  generations    VehicleGeneration[]
   configurations VehicleConfiguration[]
-  guideLinks GuideVehicle[]
+  guideLinks     GuideVehicle[]
   procedureLinks ProcedureVehicle[]
-  problemLinks ProblemVehicle[]
+  problemLinks   ProblemVehicle[]
 
   @@unique([brandId, name])
   @@index([brandId])
@@ -102,20 +103,21 @@ model Guide {
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 
-  author User? @relation(fields: [authorId], references: [id], onDelete: SetNull)
-  vehicles GuideVehicle[]
+  author       User?              @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  vehicles     GuideVehicle[]
+  translations GuideTranslation[]
 
   @@index([category])
   @@index([isPublished])
 }
 
 model AssistanceRequest {
-  id          String            @id @default(uuid()) @db.Uuid
+  id          String           @id @default(uuid()) @db.Uuid
   description String
-  status      AssistanceStatus  @default(OPEN)
-  driverId    String            @db.Uuid
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+  status      AssistanceStatus @default(OPEN)
+  driverId    String           @db.Uuid
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
 
   driver User @relation(fields: [driverId], references: [id], onDelete: Cascade)
 
@@ -124,16 +126,16 @@ model AssistanceRequest {
 }
 
 model VehicleGeneration {
-  id           String   @id @default(uuid()) @db.Uuid
-  modelId      String   @db.Uuid
-  name         String
-  chassisCode  String?
-  yearStart    Int?
-  yearEnd      Int?
-  description  String?
-  isActive     Boolean  @default(true)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String   @id @default(uuid()) @db.Uuid
+  modelId     String   @db.Uuid
+  name        String
+  chassisCode String?
+  yearStart   Int?
+  yearEnd     Int?
+  description String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   model          VehicleModel           @relation(fields: [modelId], references: [id], onDelete: Cascade)
   configurations VehicleConfiguration[]
@@ -164,8 +166,8 @@ model VehicleConfiguration {
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
-  model      VehicleModel        @relation(fields: [modelId], references: [id], onDelete: Cascade)
-  generation VehicleGeneration?  @relation(fields: [generationId], references: [id], onDelete: SetNull)
+  model      VehicleModel       @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  generation VehicleGeneration? @relation(fields: [generationId], references: [id], onDelete: SetNull)
 
   @@unique([modelId, name])
   @@index([modelId])
@@ -183,9 +185,10 @@ model VehicleSystem {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  components  VehicleComponent[]
-  procedures  MaintenanceProcedure[]
-  problems    VehicleProblem[]
+  components   VehicleComponent[]
+  procedures   MaintenanceProcedure[]
+  problems     VehicleProblem[]
+  translations VehicleSystemTranslation[]
 
   @@index([isActive])
   @@index([category])
@@ -202,9 +205,10 @@ model VehicleComponent {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  system VehicleSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
-  procedures MaintenanceProcedure[]
-  problems VehicleProblem[]
+  system       VehicleSystem                 @relation(fields: [systemId], references: [id], onDelete: Cascade)
+  procedures   MaintenanceProcedure[]
+  problems     VehicleProblem[]
+  translations VehicleComponentTranslation[]
 
   @@unique([systemId, name])
   @@index([systemId])
@@ -212,24 +216,25 @@ model VehicleComponent {
 }
 
 model MaintenanceProcedure {
-  id             String   @id @default(uuid()) @db.Uuid
+  id             String    @id @default(uuid()) @db.Uuid
   title          String
   summary        String?
   content        String
-  systemId       String?  @db.Uuid
-  componentId    String?  @db.Uuid
+  systemId       String?   @db.Uuid
+  componentId    String?   @db.Uuid
   intervalKm     Int?
   intervalMonths Int?
   safetyNotes    String?
   source         String?
-  isPublished    Boolean  @default(false)
+  isPublished    Boolean   @default(false)
   publishedAt    DateTime?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
 
-  system    VehicleSystem?     @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  component VehicleComponent?  @relation(fields: [componentId], references: [id], onDelete: SetNull)
-  vehicles  ProcedureVehicle[]
+  system       VehicleSystem?                    @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  component    VehicleComponent?                 @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  vehicles     ProcedureVehicle[]
+  translations MaintenanceProcedureTranslation[]
 
   @@index([systemId])
   @@index([componentId])
@@ -237,26 +242,27 @@ model MaintenanceProcedure {
 }
 
 model VehicleProblem {
-  id                String   @id @default(uuid()) @db.Uuid
-  title             String
-  summary           String?
-  symptoms          String?
-  possibleCauses    String[]
-  diagnosticSteps   String[]
-  repairGuidance    String?
-  safetyWarnings    String[]
-  severity          String?
-  systemId          String?  @db.Uuid
-  componentId       String?  @db.Uuid
-  source            String?
-  isPublished       Boolean  @default(false)
-  publishedAt       DateTime?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime @updatedAt
+  id              String    @id @default(uuid()) @db.Uuid
+  title           String
+  summary         String?
+  symptoms        String?
+  possibleCauses  String[]
+  diagnosticSteps String[]
+  repairGuidance  String?
+  safetyWarnings  String[]
+  severity        String?
+  systemId        String?   @db.Uuid
+  componentId     String?   @db.Uuid
+  source          String?
+  isPublished     Boolean   @default(false)
+  publishedAt     DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  system    VehicleSystem?    @relation(fields: [systemId], references: [id], onDelete: SetNull)
-  component VehicleComponent? @relation(fields: [componentId], references: [id], onDelete: SetNull)
-  vehicles  ProblemVehicle[]
+  system       VehicleSystem?              @relation(fields: [systemId], references: [id], onDelete: SetNull)
+  component    VehicleComponent?           @relation(fields: [componentId], references: [id], onDelete: SetNull)
+  vehicles     ProblemVehicle[]
+  translations VehicleProblemTranslation[]
 
   @@index([systemId])
   @@index([componentId])
@@ -264,8 +270,8 @@ model VehicleProblem {
 }
 
 model ProcedureVehicle {
-  procedureId String @db.Uuid
-  modelId     String @db.Uuid
+  procedureId String   @db.Uuid
+  modelId     String   @db.Uuid
   createdAt   DateTime @default(now())
 
   procedure MaintenanceProcedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
@@ -276,8 +282,8 @@ model ProcedureVehicle {
 }
 
 model ProblemVehicle {
-  problemId String @db.Uuid
-  modelId   String @db.Uuid
+  problemId String   @db.Uuid
+  modelId   String   @db.Uuid
   createdAt DateTime @default(now())
 
   problem VehicleProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
@@ -292,8 +298,8 @@ model GuideVehicle {
   modelId   String   @db.Uuid
   createdAt DateTime @default(now())
 
-  guide Guide         @relation(fields: [guideId], references: [id], onDelete: Cascade)
-  model VehicleModel  @relation(fields: [modelId], references: [id], onDelete: Cascade)
+  guide Guide        @relation(fields: [guideId], references: [id], onDelete: Cascade)
+  model VehicleModel @relation(fields: [modelId], references: [id], onDelete: Cascade)
 
   @@id([guideId, modelId])
   @@index([modelId])
@@ -314,6 +320,8 @@ model MediaAsset {
   isActive    Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+
+  translations MediaAssetTranslation[]
 
   @@index([ownerType, ownerId])
   @@index([isActive])
@@ -358,4 +366,110 @@ model ImportBatch {
   @@index([entityType])
   @@index([status])
   @@index([createdAt])
+}
+
+// ---------- Multilingual content ----------
+// Base columns on each entity hold the English (default-language) content.
+// These tables hold additional languages, one row per (owner, language).
+
+model VehicleSystemTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  systemId    String   @db.Uuid
+  language    String
+  name        String?
+  description String?
+  category    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  system VehicleSystem @relation(fields: [systemId], references: [id], onDelete: Cascade)
+
+  @@unique([systemId, language])
+  @@index([language])
+}
+
+model VehicleComponentTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  componentId String   @db.Uuid
+  language    String
+  name        String?
+  description String?
+  purpose     String?
+  location    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  component VehicleComponent @relation(fields: [componentId], references: [id], onDelete: Cascade)
+
+  @@unique([componentId, language])
+  @@index([language])
+}
+
+model GuideTranslation {
+  id        String   @id @default(uuid()) @db.Uuid
+  guideId   String   @db.Uuid
+  language  String
+  title     String?
+  summary   String?
+  content   String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  guide Guide @relation(fields: [guideId], references: [id], onDelete: Cascade)
+
+  @@unique([guideId, language])
+  @@index([language])
+}
+
+model MaintenanceProcedureTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  procedureId String   @db.Uuid
+  language    String
+  title       String?
+  summary     String?
+  content     String?
+  safetyNotes String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  procedure MaintenanceProcedure @relation(fields: [procedureId], references: [id], onDelete: Cascade)
+
+  @@unique([procedureId, language])
+  @@index([language])
+}
+
+model VehicleProblemTranslation {
+  id              String   @id @default(uuid()) @db.Uuid
+  problemId       String   @db.Uuid
+  language        String
+  title           String?
+  summary         String?
+  symptoms        String?
+  possibleCauses  String[]
+  diagnosticSteps String[]
+  repairGuidance  String?
+  safetyWarnings  String[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  problem VehicleProblem @relation(fields: [problemId], references: [id], onDelete: Cascade)
+
+  @@unique([problemId, language])
+  @@index([language])
+}
+
+model MediaAssetTranslation {
+  id          String   @id @default(uuid()) @db.Uuid
+  mediaId     String   @db.Uuid
+  language    String
+  title       String?
+  description String?
+  altText     String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  media MediaAsset @relation(fields: [mediaId], references: [id], onDelete: Cascade)
+
+  @@unique([mediaId, language])
+  @@index([language])
 }
