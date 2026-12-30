@@ -20,6 +20,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../lib/theme';
+import { useI18n } from '../lib/i18n';
 import type {
   VehicleBrand,
   VehicleModel,
@@ -41,12 +42,15 @@ type Step = 'brand' | 'model';
  */
 export function VehiclePicker({
   visible,
-  title = 'Select your vehicle',
-  confirmLabel = 'Select',
+  title,
+  confirmLabel,
   onSelect,
   onClose,
 }: VehiclePickerProps) {
   const { colors } = useTheme();
+  const { t } = useI18n();
+  const resolvedTitle = title ?? t('picker.selectVehicle');
+  const resolvedConfirm = confirmLabel ?? t('picker.select');
   const styles = useThemedStyles(makeStyles);
   const [step, setStep] = useState<Step>('brand');
   const [brand, setBrand] = useState<VehicleBrand | null>(null);
@@ -68,12 +72,12 @@ export function VehiclePicker({
       listBrands(1, 100)
         .then((res) => setBrands(res.data))
         .catch((e: unknown) =>
-          setError(e instanceof Error ? e.message : 'Could not load brands'),
+          setError(e instanceof Error ? e.message : t('picker.loadBrandsFailed')),
         )
         .finally(() => setLoading(false));
     }, 0);
     return () => clearTimeout(timeout);
-  }, [visible, reloadKey]);
+  }, [visible, reloadKey, t]);
 
   useEffect(() => {
     if (step !== 'model' || !brand) return;
@@ -84,12 +88,12 @@ export function VehiclePicker({
       listModels({ brandId: brand.id, pageSize: 100 })
         .then((res) => setModels(res.data))
         .catch((e: unknown) =>
-          setError(e instanceof Error ? e.message : 'Could not load models'),
+          setError(e instanceof Error ? e.message : t('picker.loadModelsFailed')),
         )
         .finally(() => setLoading(false));
     }, 0);
     return () => clearTimeout(timeout);
-  }, [step, brand, reloadKey]);
+  }, [step, brand, reloadKey, t]);
 
   function handleBrandPress(item: VehicleBrand) {
     setBrand(item);
@@ -112,7 +116,7 @@ export function VehiclePicker({
           <Pressable onPress={handleClose} hitSlop={10} accessibilityRole="button">
             <Ionicons name="close" size={24} color={colors.text} />
           </Pressable>
-          <Text style={styles.headerTitle}>{title}</Text>
+          <Text style={styles.headerTitle}>{resolvedTitle}</Text>
           <View style={styles.headerSpacer} />
         </View>
 
@@ -130,7 +134,7 @@ export function VehiclePicker({
           </Pressable>
         ) : null}
 
-        {loading ? <LoadingView label="Loading…" /> : null}
+        {loading ? <LoadingView label={t('picker.loading')} /> : null}
         {error ? (
           <ErrorView message={error} onRetry={() => setReloadKey((k) => k + 1)} />
         ) : null}
@@ -138,8 +142,8 @@ export function VehiclePicker({
         {!loading && !error && step === 'brand' && brands ? (
           brands.length === 0 ? (
             <EmptyView
-              title="No brands available"
-              subtitle="The vehicle catalog is empty."
+              title={t('picker.noBrands')}
+              subtitle={t('picker.noBrandsSub')}
               icon="car-outline"
             />
           ) : (
@@ -167,8 +171,10 @@ export function VehiclePicker({
         {!loading && !error && step === 'model' && models ? (
           models.length === 0 ? (
             <EmptyView
-              title="No models available"
-              subtitle={`${brand?.name ?? 'This brand'} has no active models yet.`}
+              title={t('picker.noModels')}
+              subtitle={t('picker.noModelsSub', {
+                brand: brand?.name ?? t('picker.brandFallback'),
+              })}
               icon="car-outline"
             />
           ) : (
@@ -204,7 +210,9 @@ export function VehiclePicker({
 
         {step === 'model' && models && models.length > 0 ? (
           <Text style={styles.footerHint}>
-            Tap a model to {confirmLabel.toLowerCase()}
+            {t('picker.tapToSelect', {
+              action: resolvedConfirm.toLowerCase(),
+            })}
           </Text>
         ) : null}
       </View>

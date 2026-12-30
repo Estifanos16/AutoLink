@@ -16,6 +16,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../lib/theme';
+import { useI18n, type LanguageCode } from '../lib/i18n';
 import { COLORS, RADIUS } from './ui';
 
 export { COLORS, RADIUS };
@@ -45,13 +46,14 @@ export function Screen({
   );
 }
 
-export function LoadingView({ label = 'Loading…' }: { label?: string }) {
+export function LoadingView({ label }: { label?: string }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.center}>
       <ActivityIndicator size="large" color={colors.primary} />
-      <Text style={styles.muted}>{label}</Text>
+      <Text style={styles.muted}>{label ?? t('common.loading')}</Text>
     </View>
   );
 }
@@ -64,6 +66,7 @@ export function ErrorView({
   onRetry?: () => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.center}>
@@ -74,7 +77,7 @@ export function ErrorView({
           color={colors.muted}
         />
       </View>
-      <Text style={styles.errorTitle}>Something went wrong</Text>
+      <Text style={styles.errorTitle}>{t('common.somethingWentWrong')}</Text>
       <Text style={styles.muted}>{message}</Text>
       {onRetry ? (
         <Pressable
@@ -83,7 +86,7 @@ export function ErrorView({
           accessibilityRole="button"
         >
           <Text style={[styles.retryText, { color: colors.onPrimary }]}>
-            Try again
+            {t('common.tryAgain')}
           </Text>
         </Pressable>
       ) : null}
@@ -193,12 +196,23 @@ const STATUS_COLORS_DARK: Record<string, { bg: string; fg: string }> = {
   CANCELLED: { bg: 'rgba(248,113,113,0.16)', fg: '#FCA5A5' },
 };
 
+const STATUS_I18N_KEYS: Record<string, string> = {
+  OPEN: 'status.OPEN',
+  IN_PROGRESS: 'status.IN_PROGRESS',
+  RESOLVED: 'status.RESOLVED',
+  CLOSED: 'status.CLOSED',
+  CANCELLED: 'status.CANCELLED',
+};
+
 export function StatusBadge({ status }: { status: string }) {
   const { isDark } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const table = isDark ? STATUS_COLORS_DARK : STATUS_COLORS;
   const colors = table[status] ?? { bg: 'rgba(100,116,139,0.15)', fg: '#64748B' };
-  const label = status.replace(/_/g, ' ');
+  const label = STATUS_I18N_KEYS[status]
+    ? t(STATUS_I18N_KEYS[status])
+    : status.replace(/_/g, ' ');
   return (
     <View style={[styles.badge, { backgroundColor: colors.bg }]}>
       <Text style={[styles.badgeText, { color: colors.fg }]}>{label}</Text>
@@ -248,13 +262,21 @@ export function SearchInput(props: TextInputProps) {
   );
 }
 
-export function formatDate(iso: string): string {
+const DATE_LOCALES: Record<LanguageCode, string> = {
+  en: 'en-US',
+  am: 'am-ET',
+};
+
+export function formatDate(iso: string, lang?: LanguageCode): string {
   try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'short',
-      day: 'numeric',
-    });
+    return new Date(iso).toLocaleDateString(
+      lang ? DATE_LOCALES[lang] : undefined,
+      {
+        year: 'numeric',
+        month: 'short',
+        day: 'numeric',
+      },
+    );
   } catch {
     return iso;
   }

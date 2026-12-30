@@ -14,6 +14,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../../lib/theme';
+import { useI18n } from '../../lib/i18n';
 import { RADIUS } from '../../components/ui';
 
 interface AuthScaffoldProps {
@@ -24,6 +25,7 @@ interface AuthScaffoldProps {
 
 export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
@@ -47,7 +49,7 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
             <Text style={styles.brand}>
               Auto<Text style={{ color: colors.primary }}>Link</Text>
             </Text>
-            <Text style={styles.tagline}>Your vehicle companion</Text>
+            <Text style={styles.tagline}>{t('auth.tagline')}</Text>
             <View style={styles.heroCar}>
               <Ionicons
                 name="speedometer-outline"
@@ -55,7 +57,7 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
                 color={colors.primary}
               />
               <Text style={styles.heroCarText}>
-                Learn your car. Drive smarter.
+                {t('auth.heroTagline')}
               </Text>
             </View>
           </View>

@@ -6,12 +6,14 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../lib/theme';
+import { useI18n } from '../lib/i18n';
 import type { MaintenanceProcedure, VehicleProblem } from '../lib/types';
 import { RADIUS } from './ui';
 
 export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
   const [open, setOpen] = useState(false);
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
@@ -21,8 +23,12 @@ export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
           <Text style={styles.listItemMeta}>
             {[
               item.system?.name,
-              item.intervalKm ? `every ${item.intervalKm.toLocaleString()} km` : null,
-              item.intervalMonths ? `every ${item.intervalMonths} mo` : null,
+              item.intervalKm
+                ? t('knowledge.everyKm', { count: item.intervalKm.toLocaleString() })
+                : null,
+              item.intervalMonths
+                ? t('knowledge.everyMonths', { count: item.intervalMonths })
+                : null,
             ]
               .filter(Boolean)
               .join(' · ')}
@@ -46,8 +52,16 @@ export function ExpandableProcedure({ item }: { item: MaintenanceProcedure }) {
   );
 }
 
+const SEVERITY_I18N_KEYS: Record<string, string> = {
+  CRITICAL: 'knowledge.severityCritical',
+  HIGH: 'knowledge.severityHigh',
+  MEDIUM: 'knowledge.severityMedium',
+  LOW: 'knowledge.severityLow',
+};
+
 function SeverityBadge({ severity }: { severity: string | null }) {
   const { colors, isDark } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   if (!severity) return null;
   const color =
@@ -58,9 +72,12 @@ function SeverityBadge({ severity }: { severity: string | null }) {
         : severity === 'MEDIUM'
           ? isDark ? '#FBBF24' : '#D97706'
           : colors.muted;
+  const label = SEVERITY_I18N_KEYS[severity]
+    ? t(SEVERITY_I18N_KEYS[severity])
+    : severity;
   return (
     <View style={[styles.severityBadge, { backgroundColor: `${color}22` }]}>
-      <Text style={[styles.severityText, { color }]}>{severity}</Text>
+      <Text style={[styles.severityText, { color }]}>{label}</Text>
     </View>
   );
 }
@@ -68,6 +85,7 @@ function SeverityBadge({ severity }: { severity: string | null }) {
 export function ProblemCard({ item }: { item: VehicleProblem }) {
   const [open, setOpen] = useState(false);
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable style={styles.listItem} onPress={() => setOpen((v) => !v)}>
@@ -83,13 +101,13 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
         <View style={styles.expandedBody}>
           {item.symptoms ? (
             <>
-              <Text style={styles.subLabel}>Symptoms</Text>
+              <Text style={styles.subLabel}>{t('knowledge.symptoms')}</Text>
               <Text style={styles.bodyText}>{item.symptoms}</Text>
             </>
           ) : null}
           {item.possibleCauses.length > 0 ? (
             <>
-              <Text style={styles.subLabel}>Possible causes</Text>
+              <Text style={styles.subLabel}>{t('knowledge.possibleCauses')}</Text>
               {item.possibleCauses.map((c, i) => (
                 <Text key={i} style={styles.bulletText}>• {c}</Text>
               ))}
@@ -97,7 +115,7 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
           ) : null}
           {item.diagnosticSteps.length > 0 ? (
             <>
-              <Text style={styles.subLabel}>Diagnostics</Text>
+              <Text style={styles.subLabel}>{t('knowledge.diagnostics')}</Text>
               {item.diagnosticSteps.map((s, i) => (
                 <Text key={i} style={styles.bulletText}>{i + 1}. {s}</Text>
               ))}
@@ -105,7 +123,7 @@ export function ProblemCard({ item }: { item: VehicleProblem }) {
           ) : null}
           {item.repairGuidance ? (
             <>
-              <Text style={styles.subLabel}>Repair guidance</Text>
+              <Text style={styles.subLabel}>{t('knowledge.repairGuidance')}</Text>
               <Text style={styles.bodyText}>{item.repairGuidance}</Text>
             </>
           ) : null}
