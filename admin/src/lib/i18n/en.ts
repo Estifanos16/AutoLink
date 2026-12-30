@@ -15,6 +15,7 @@ const en = {
     publish: 'Publish',
     delete: 'Delete',
     save: 'Save',
+    saving: 'Saving…',
     cancel: 'Cancel',
     clear: 'Clear',
     close: 'Close',
@@ -201,6 +202,7 @@ const en = {
       procedures: 'Procedures',
       problems: 'Problems',
       media: 'Media',
+      categories: 'Categories',
     },
     systems: {
       addSystems: 'Add Systems',
@@ -216,7 +218,7 @@ const en = {
       slugsHint: 'One slug per name, in the same order. Edit any slug manually.',
       selectCategory: 'Select a category…',
       noCategories:
-        'No categories exist yet. Create a system with a category first.',
+        'No categories yet. Add one in the Categories tab first.',
       descriptionsOptional: 'Descriptions (optional)',
       descriptionsHint:
         'One description per name, in the same order. Leave empty to skip.',
@@ -328,6 +330,32 @@ const en = {
       failedLoad: 'Failed to load media',
       noMedia: 'No media references yet.',
     },
+    categories: {
+      scopeSystems: 'System categories',
+      scopeGuides: 'Guide categories',
+      addTitle: 'Add category',
+      canonicalName: 'Category name (English)',
+      canonicalHint:
+        'The English name is the canonical value stored on records and used for filtering. It is also the fallback shown when no translation exists.',
+      amName: 'Amharic name',
+      add: 'Add category',
+      alreadyExists: 'This category already exists — edit its names below.',
+      categoryAdded: 'Category added',
+      save: 'Save',
+      saved: 'Category names saved',
+      remove: 'Remove names',
+      removeConfirm:
+        'Remove all stored names for "{category}"? Records keep the English value.',
+      translationsRemoved: 'Category names removed',
+      failedLoad: 'Failed to load categories',
+      failedSave: 'Failed to save category names',
+      usage: 'Usage',
+      englishName: 'English name',
+      amharicName: 'Amharic name',
+      usedBy: '{count} record(s)',
+      unused: 'Unused',
+      noCategories: 'No categories yet.',
+    },
     langTabs: {
       english: 'English',
       amharic: 'አማርኛ',
@@ -354,6 +382,7 @@ const en = {
     noGuides: 'No guides found.',
     pageOf: 'Page {page} of {totalPages} · {total} guides',
     category: 'Category',
+    selectCategory: 'Select a category…',
   },
   imports: {
     subtitle: 'Bulk import datasets and review import history.',

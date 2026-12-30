@@ -13,6 +13,7 @@ const am: Dictionary = {
     publish: 'አትም',
     delete: 'ሰርዝ',
     save: 'አስቀምጥ',
+    saving: 'በማስቀመጥ ላይ…',
     cancel: 'ሰርዝ',
     clear: 'አጽዳ',
     close: 'ዝጋ',
@@ -199,6 +200,7 @@ const am: Dictionary = {
       procedures: 'ሂደቶች',
       problems: 'ችግሮች',
       media: 'ሚዲያ',
+      categories: 'ምደቦች',
     },
     systems: {
       addSystems: 'ስርዓቶችን ጨምር',
@@ -214,7 +216,7 @@ const am: Dictionary = {
       slugsHint: 'በስሞች ተመሳሳይ ቅደም ተከተል አንድ ስላግ በእያንዳንዱ ስም። ማንኛውንም ስላግ በእጅ መስተካከል ይችላሉ።',
       selectCategory: 'ምድብ ይምረጡ…',
       noCategories:
-        'እስካሁን ምንም ምደቦች የሉም። መጀመሪያ በምድብ ያለውን ስርዓት ይፍጠሩ።',
+        'እስካሁን ምንም ምደቦች የሉም። መጀመሪያ በምደቦች ትር አንድ ይጨምሩ።',
       descriptionsOptional: 'መግለጫዎች (አማራጭ)',
       descriptionsHint:
         'በስሞች ተመሳሳይ ቅደም ተከተል አንድ መግለጫ በእያንዳንዱ ስም። ለማለፍ ባዶ ይተዉት።',
@@ -326,6 +328,32 @@ const am: Dictionary = {
       failedLoad: 'ሚዲያዎችን መጫን አልተሳካም',
       noMedia: 'እስካሁን የሚዲያ ማጣቀሻዎች የሉም።',
     },
+    categories: {
+      scopeSystems: 'የስርዓት ምደቦች',
+      scopeGuides: 'የመመሪያ ምደቦች',
+      addTitle: 'ምደብ ጨምር',
+      canonicalName: 'የምደብ ስም (እንግሊዝኛ)',
+      canonicalHint:
+        'የእንግሊዝኛ ስሙ በመዝገቦች ላይ የሚቀመጥ እና ለማጣራት የሚያገለግል መለያዊ እሴት ነው። ምንም ትርጉም ሲያጣ የሚታየው ክምችትም ይህ ነው።',
+      amName: 'የአማርኛ ስም',
+      add: 'ምደብ ጨምር',
+      alreadyExists: 'ይህ ምደብ አስቀድሞ አለ — ስሞቹን ከታች ያርትዑ።',
+      categoryAdded: 'ምደብ ተጨምሯል',
+      save: 'አስቀምጥ',
+      saved: 'የምደብ ስሞች ተቀምጠዋል',
+      remove: 'ስሞችን አስወግድ',
+      removeConfirm:
+        'ለ"{category}" የተቀመጡትን ሁሉንም ስሞች ያስወግዳሉ? መዝገቦች የእንግሊዝኛ እሴቱን ይይዛሉ።',
+      translationsRemoved: 'የምደብ ስሞች ተወግደዋል',
+      failedLoad: 'ምደቦችን መጫን አልተሳካም',
+      failedSave: 'የምደብ ስሞችን ማስቀመጥ አልተሳካም',
+      usage: 'አጠቃቀም',
+      englishName: 'የእንግሊዝኛ ስም',
+      amharicName: 'የአማርኛ ስም',
+      usedBy: '{count} መዝገብ(ዎች)',
+      unused: 'ያልተጠቀመ',
+      noCategories: 'እስካሁን ምደቦች የሉም።',
+    },
     langTabs: {
       english: 'English',
       amharic: 'አማርኛ',
@@ -352,6 +380,7 @@ const am: Dictionary = {
     noGuides: 'ምንም መመሪያዎች አልተገኙም።',
     pageOf: 'ገጽ {page} ከ{totalPages} · {total} መመሪያዎች',
     category: 'ምድብ',
+    selectCategory: 'ምድብ ይምረጡ…',
   },
   imports: {
     subtitle: 'ዳታሴቶችን በጅምላ አስገባ እና የማስገባት ታሪክን ገምግም።',

@@ -7,6 +7,7 @@ import ComponentsPanel from './ComponentsPanel';
 import ProceduresPanel from './ProceduresPanel';
 import ProblemsPanel from './ProblemsPanel';
 import MediaPanel from './MediaPanel';
+import CategoriesPanel from './CategoriesPanel';
 
 const TABS = [
   { id: 'systems', labelKey: 'knowledge.tabs.systems' },
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'procedures', labelKey: 'knowledge.tabs.procedures' },
   { id: 'problems', labelKey: 'knowledge.tabs.problems' },
   { id: 'media', labelKey: 'knowledge.tabs.media' },
+  { id: 'categories', labelKey: 'knowledge.tabs.categories' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
@@ -44,6 +46,7 @@ export default function KnowledgePage() {
         {tab === 'procedures' && <ProceduresPanel />}
         {tab === 'problems' && <ProblemsPanel />}
         {tab === 'media' && <MediaPanel />}
+        {tab === 'categories' && <CategoriesPanel />}
       </div>
     </div>
   );
