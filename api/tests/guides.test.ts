@@ -126,7 +126,10 @@ describe('public guides', () => {
 
     const res = await app.inject({ method: 'GET', url: '/api/v1/guides/categories' });
     expect(res.statusCode).toBe(200);
-    expect(res.json().data.sort()).toEqual(['maintenance', 'troubleshooting']);
+    expect(res.json().data.map((c: { value: string }) => c.value).sort()).toEqual([
+      'maintenance',
+      'troubleshooting',
+    ]);
   });
 
   it('combines search, category and pagination', async () => {
