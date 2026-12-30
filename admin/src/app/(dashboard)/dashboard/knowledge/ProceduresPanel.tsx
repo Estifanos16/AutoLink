@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
+import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import type { Paged, Procedure, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
 
@@ -13,6 +15,7 @@ interface ModelOption {
 
 export default function ProceduresPanel() {
   const api = useApi();
+  const { t } = useI18n();
   const [procedures, setProcedures] = useState<Procedure[]>([]);
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -20,6 +23,7 @@ export default function ProceduresPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
+  const [formLang, setFormLang] = useState<ContentLang>('en');
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -30,6 +34,10 @@ export default function ProceduresPanel() {
   const [safetyNotes, setSafetyNotes] = useState('');
   const [source, setSource] = useState('');
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  const [amTitle, setAmTitle] = useState('');
+  const [amSummary, setAmSummary] = useState('');
+  const [amContent, setAmContent] = useState('');
+  const [amSafetyNotes, setAmSafetyNotes] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -49,13 +57,13 @@ export default function ProceduresPanel() {
       setModels(m.data);
       setSystemId((prev) => prev || '');
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load procedures');
+      setError(e instanceof Error ? e.message : t('knowledge.procedures.failedLoad'));
     }
-  }, [api, statusFilter]);
+  }, [api, statusFilter, t]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), 200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void load(), 200);
+    return () => clearTimeout(timer);
   }, [load, reloadKey]);
 
   async function run(action: () => Promise<unknown>, okMessage: string) {
@@ -66,11 +74,30 @@ export default function ProceduresPanel() {
       setNotice(okMessage);
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
   const num = (v: string) => (v.trim() === '' ? undefined : Number(v));
+
+  const translations =
+    amTitle.trim() || amSummary.trim() || amContent.trim() || amSafetyNotes.trim()
+      ? {
+          am: {
+            ...(amTitle.trim() ? { title: amTitle.trim() } : {}),
+            ...(amSummary.trim() ? { summary: amSummary.trim() } : {}),
+            ...(amContent.trim() ? { content: amContent.trim() } : {}),
+            ...(amSafetyNotes.trim() ? { safetyNotes: amSafetyNotes.trim() } : {}),
+          },
+        }
+      : undefined;
+
+  const amField = (label: string, value: string, set: (v: string) => void, rows?: number) =>
+    rows ? (
+      <textarea value={value} onChange={(e) => set(e.target.value)} placeholder={`${t('knowledge.langTabs.amharic')} — ${label}`} rows={rows} className={`${inputCls} w-full`} dir="auto" />
+    ) : (
+      <input value={value} onChange={(e) => set(e.target.value)} placeholder={`${t('knowledge.langTabs.amharic')} — ${label}`} className={inputCls} dir="auto" />
+    );
 
   return (
     <section>
@@ -92,9 +119,10 @@ export default function ProceduresPanel() {
                   safetyNotes: safetyNotes || undefined,
                   source: source || undefined,
                   vehicleModelIds: selectedModels.length ? selectedModels : undefined,
+                  ...(translations ? { translations } : {}),
                 },
               }),
-            'Procedure created (unpublished)',
+            t('knowledge.procedures.procedureCreated'),
           ).then(() => {
             setTitle('');
             setSummary('');
@@ -104,28 +132,48 @@ export default function ProceduresPanel() {
             setSafetyNotes('');
             setSource('');
             setSelectedModels([]);
+            setAmTitle('');
+            setAmSummary('');
+            setAmContent('');
+            setAmSafetyNotes('');
           });
         }}
       >
-        <div className="grid gap-3 md:grid-cols-2">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required className={inputCls} />
-          <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls}>
-            <option value="">No system</option>
-            {systems.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
+        <div className="flex items-center justify-between">
+          <LangTabs value={formLang} onChange={setFormLang} />
         </div>
-        <input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Summary (optional)" className={`${inputCls} w-full`} />
-        <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder="Procedure steps / content" required rows={5} className={`${inputCls} w-full`} />
+
+        {formLang === 'en' ? (
+          <>
+            <div className="grid gap-3 md:grid-cols-2">
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('common.title')} required className={inputCls} />
+              <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls}>
+                <option value="">{t('knowledge.procedures.noSystem')}</option>
+                {systems.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+            <input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t('knowledge.procedures.summaryOptional')} className={`${inputCls} w-full`} />
+            <textarea value={content} onChange={(e) => setContent(e.target.value)} placeholder={t('knowledge.procedures.contentPlaceholder')} required rows={5} className={`${inputCls} w-full`} />
+            <input value={safetyNotes} onChange={(e) => setSafetyNotes(e.target.value)} placeholder={t('knowledge.procedures.safetyNotes')} className={inputCls} />
+          </>
+        ) : (
+          <>
+            {amField(t('common.title'), amTitle, setAmTitle)}
+            {amField(t('knowledge.procedures.summaryOptional'), amSummary, setAmSummary)}
+            {amField(t('knowledge.procedures.contentPlaceholder'), amContent, setAmContent, 5)}
+            {amField(t('knowledge.procedures.safetyNotes'), amSafetyNotes, setAmSafetyNotes)}
+          </>
+        )}
+
         <div className="grid gap-3 md:grid-cols-4">
-          <input value={intervalKm} onChange={(e) => setIntervalKm(e.target.value)} placeholder="Interval km" className={inputCls} />
-          <input value={intervalMonths} onChange={(e) => setIntervalMonths(e.target.value)} placeholder="Interval months" className={inputCls} />
-          <input value={safetyNotes} onChange={(e) => setSafetyNotes(e.target.value)} placeholder="Safety notes" className={inputCls} />
-          <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Source" className={inputCls} />
+          <input value={intervalKm} onChange={(e) => setIntervalKm(e.target.value)} placeholder={t('knowledge.procedures.intervalKm')} className={inputCls} />
+          <input value={intervalMonths} onChange={(e) => setIntervalMonths(e.target.value)} placeholder={t('knowledge.procedures.intervalMonths')} className={inputCls} />
+          <input value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('common.source')} className={inputCls} />
         </div>
         <div>
-          <p className="mb-1 text-xs font-medium text-slate-500">Link to vehicle models (optional)</p>
+          <p className="mb-1 text-xs font-medium text-slate-500">{t('knowledge.procedures.linkModels')}</p>
           <select
             multiple
             value={selectedModels}
@@ -141,14 +189,14 @@ export default function ProceduresPanel() {
             ))}
           </select>
         </div>
-        <button className={btnCls}>Create procedure</button>
+        <button className={btnCls}>{t('knowledge.procedures.createProcedure')}</button>
       </form>
 
       <div className="mt-4 flex gap-2">
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputCls}>
-          <option value="">All statuses</option>
-          <option value="true">Published</option>
-          <option value="false">Draft</option>
+          <option value="">{t('common.allStatuses')}</option>
+          <option value="true">{t('common.published')}</option>
+          <option value="false">{t('common.draft')}</option>
         </select>
       </div>
 
@@ -162,36 +210,36 @@ export default function ProceduresPanel() {
               <div>
                 <p className="font-medium text-slate-900">{p.title}</p>
                 <p className="text-xs text-slate-500">
-                  {p.system?.name ?? 'No system'}
-                  {p.intervalKm ? ` · every ${p.intervalKm.toLocaleString()} km` : ''}
-                  {p.intervalMonths ? ` / ${p.intervalMonths} mo` : ''}
+                  {p.system?.name ?? t('knowledge.procedures.noSystem')}
+                  {p.intervalKm ? ` · ${t('knowledge.procedures.everyKm', { km: p.intervalKm.toLocaleString() })}` : ''}
+                  {p.intervalMonths ? ` ${t('knowledge.procedures.monthsShort', { months: p.intervalMonths })}` : ''}
                   {p.vehicles.length ? ` · ${p.vehicles.map((v) => `${v.brand.name} ${v.name}`).join(', ')}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 <span className={badgeCls(p.isPublished, 'published')}>
-                  {p.isPublished ? 'Published' : 'Draft'}
+                  {p.isPublished ? t('common.published') : t('common.draft')}
                 </span>
                 <button
                   onClick={() =>
                     void run(
                       () => api(`admin/knowledge/procedures/${p.id}`, { method: 'PATCH', body: { isPublished: !p.isPublished } }),
-                      p.isPublished ? 'Procedure unpublished' : 'Procedure published',
+                      p.isPublished ? t('knowledge.procedures.procedureUnpublished') : t('knowledge.procedures.procedurePublished'),
                     )
                   }
                   className={btnGhostCls}
                 >
-                  {p.isPublished ? 'Unpublish' : 'Publish'}
+                  {p.isPublished ? t('common.unpublish') : t('common.publish')}
                 </button>
                 <button
                   onClick={() => {
-                    if (window.confirm(`Delete procedure "${p.title}"?`)) {
-                      void run(() => api(`admin/knowledge/procedures/${p.id}`, { method: 'DELETE' }), 'Procedure deleted');
+                    if (window.confirm(t('knowledge.procedures.deleteProcedureConfirm', { title: p.title }))) {
+                      void run(() => api(`admin/knowledge/procedures/${p.id}`, { method: 'DELETE' }), t('knowledge.procedures.procedureDeleted'));
                     }
                   }}
                   className="rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                 >
-                  Delete
+                  {t('common.delete')}
                 </button>
               </div>
             </div>
@@ -199,7 +247,7 @@ export default function ProceduresPanel() {
           </div>
         ))}
         {procedures.length === 0 && (
-          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">No procedures yet.</p>
+          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">{t('knowledge.procedures.noProcedures')}</p>
         )}
       </div>
     </section>

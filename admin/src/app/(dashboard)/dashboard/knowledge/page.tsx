@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { useI18n } from '@/lib/i18n';
 import SystemsPanel from './SystemsPanel';
 import ComponentsPanel from './ComponentsPanel';
 import ProceduresPanel from './ProceduresPanel';
@@ -8,31 +9,32 @@ import ProblemsPanel from './ProblemsPanel';
 import MediaPanel from './MediaPanel';
 
 const TABS = [
-  { id: 'systems', label: 'Systems' },
-  { id: 'components', label: 'Components' },
-  { id: 'procedures', label: 'Procedures' },
-  { id: 'problems', label: 'Problems' },
-  { id: 'media', label: 'Media' },
+  { id: 'systems', labelKey: 'knowledge.tabs.systems' },
+  { id: 'components', labelKey: 'knowledge.tabs.components' },
+  { id: 'procedures', labelKey: 'knowledge.tabs.procedures' },
+  { id: 'problems', labelKey: 'knowledge.tabs.problems' },
+  { id: 'media', labelKey: 'knowledge.tabs.media' },
 ] as const;
 
 type TabId = (typeof TABS)[number]['id'];
 
 export default function KnowledgePage() {
+  const { t } = useI18n();
   const [tab, setTab] = useState<TabId>('systems');
 
   return (
     <div>
-      <p className="text-sm text-slate-500">Systems, components, procedures, problems and media.</p>
+      <p className="text-sm text-slate-500">{t('knowledge.subtitle')}</p>
       <div className="mt-4 flex flex-wrap gap-2">
-        {TABS.map((t) => (
+        {TABS.map((tabDef) => (
           <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
+            key={tabDef.id}
+            onClick={() => setTab(tabDef.id)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t.id ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
+              tab === tabDef.id ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
             }`}
           >
-            {t.label}
+            {t(tabDef.labelKey)}
           </button>
         ))}
       </div>
