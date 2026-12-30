@@ -1,8 +1,10 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { Button, FormError, Input } from '../../src/components/ui';
+import { LanguagePicker } from '../../src/components/language';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../src/lib/theme';
+import { useI18n } from '../../src/lib/i18n';
 import { AuthScaffold } from '../../src/features/auth/AuthScaffold';
 import { useAuth } from '../../src/lib/auth';
 import { validateLogin, type FieldErrors } from '../../src/lib/validation';
@@ -10,6 +12,7 @@ import { validateLogin, type FieldErrors } from '../../src/lib/validation';
 export default function LoginScreen() {
   const { login } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -18,7 +21,7 @@ export default function LoginScreen() {
   const [loading, setLoading] = useState(false);
 
   async function handleSubmit() {
-    const fieldErrors = validateLogin({ identifier, password });
+    const fieldErrors = validateLogin({ identifier, password }, t);
     setErrors(fieldErrors);
     setFormError(null);
     if (Object.keys(fieldErrors).length > 0) return;
@@ -29,7 +32,7 @@ export default function LoginScreen() {
       router.replace('/(app)');
     } catch (error) {
       setFormError(
-        error instanceof Error ? error.message : 'Login failed. Try again.',
+        error instanceof Error ? error.message : t('auth.loginFailed'),
       );
     } finally {
       setLoading(false);
@@ -37,13 +40,12 @@ export default function LoginScreen() {
   }
 
   return (
-    <AuthScaffold
-      title="Welcome back"
-      subtitle="Sign in with your email or phone number"
-    >
+    <AuthScaffold title={t('auth.welcomeBack')} subtitle={t('auth.signInSubtitle')}>
+      <LanguagePicker compact />
+      <View style={{ height: 8 }} />
       <FormError message={formError} />
       <Input
-        label="Email or phone"
+        label={t('auth.emailOrPhone')}
         value={identifier}
         onChangeText={setIdentifier}
         autoCapitalize="none"
@@ -53,7 +55,7 @@ export default function LoginScreen() {
         error={errors.identifier}
       />
       <Input
-        label="Password"
+        label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -61,11 +63,11 @@ export default function LoginScreen() {
         textContentType="password"
         error={errors.password}
       />
-      <Button title="Sign in" onPress={handleSubmit} loading={loading} />
+      <Button title={t('auth.signIn')} onPress={handleSubmit} loading={loading} />
       <Link href="/(auth)/register" style={styles.link}>
         <Text style={styles.linkText}>
-          Don&apos;t have an account?{' '}
-          <Text style={[styles.linkBold, { color: colors.primary }]}>Register</Text>
+          {t('auth.noAccount')}{' '}
+          <Text style={[styles.linkBold, { color: colors.primary }]}>{t('auth.register')}</Text>
         </Text>
       </Link>
     </AuthScaffold>
