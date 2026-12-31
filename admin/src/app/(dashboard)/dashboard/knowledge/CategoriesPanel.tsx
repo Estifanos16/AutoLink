@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { notifyCategoriesChanged } from '@/lib/category-events';
+import { managedCategoryLabel } from '@/lib/category-label';
 import { useI18n } from '@/lib/i18n';
 import type { CategoryScope, ManagedCategory } from '@/lib/knowledge';
 import { btnCls, btnDangerCls, inputCls } from '@/lib/knowledge';
@@ -26,7 +27,7 @@ function draftsFrom(row: ManagedCategory): DraftNames {
 
 export default function CategoriesPanel() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [scope, setScope] = useState<CategoryScope>('system');
   const [rows, setRows] = useState<ManagedCategory[]>([]);
   const [drafts, setDrafts] = useState<Record<string, DraftNames>>({});
@@ -242,7 +243,12 @@ export default function CategoriesPanel() {
               return (
                 <tr key={row.category}>
                   <td className="px-4 py-3">
-                    <p className="font-medium text-slate-900">{row.category}</p>
+                    <p className="font-medium text-slate-900" dir="auto">
+                      {managedCategoryLabel(row, lang)}
+                    </p>
+                    <p className="mt-0.5 text-xs text-slate-400" dir="auto">
+                      {row.category}
+                    </p>
                     <span
                       className={`mt-1 inline-block rounded-full px-2 py-0.5 text-xs font-medium ${
                         row.inUse
