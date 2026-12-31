@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { notifyCategoriesChanged } from '@/lib/category-events';
 import { useI18n } from '@/lib/i18n';
 import type { CategoryScope, ManagedCategory } from '@/lib/knowledge';
 import { btnCls, btnDangerCls, inputCls } from '@/lib/knowledge';
@@ -63,6 +64,7 @@ export default function CategoriesPanel() {
     setNotice(null);
     try {
       await action();
+      notifyCategoriesChanged();
       setNotice(okMessage);
       setReloadKey((k) => k + 1);
     } catch (e) {
@@ -97,6 +99,7 @@ export default function CategoriesPanel() {
         }
       }
       await Promise.all(ops);
+      notifyCategoriesChanged();
       setNotice(t('knowledge.categories.saved'));
       setReloadKey((k) => k + 1);
     } catch (e) {
@@ -125,6 +128,7 @@ export default function CategoriesPanel() {
           body: { scope, category: name, language: 'am', name: amName },
         });
       }
+      notifyCategoriesChanged();
       setNotice(t('knowledge.categories.categoryAdded'));
       setNewCategory('');
       setNewAm('');

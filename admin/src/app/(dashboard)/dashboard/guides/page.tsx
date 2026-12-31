@@ -2,6 +2,7 @@
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { onCategoriesChanged } from '@/lib/category-events';
 import { useI18n } from '@/lib/i18n';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import { inputCls } from '@/lib/knowledge';
@@ -41,6 +42,7 @@ export default function GuidesPage() {
   const api = useApi();
   const { t, lang } = useI18n();
   const [categories, setCategories] = useState<CategoryOption[]>([]);
+  const [categoriesVersion, setCategoriesVersion] = useState(0);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -85,6 +87,9 @@ export default function GuidesPage() {
     return () => clearTimeout(timer);
   }, [load]);
 
+  // Refresh category options when categories are managed on the knowledge page.
+  useEffect(() => onCategoriesChanged(() => setCategoriesVersion((v) => v + 1)), []);
+
   useEffect(() => {
     let cancelled = false;
     api<{ data: CategoryOption[] }>('admin/guides/categories', {
@@ -97,7 +102,7 @@ export default function GuidesPage() {
     return () => {
       cancelled = true;
     };
-  }, [api, lang]);
+  }, [api, lang, categoriesVersion]);
 
   useEffect(() => {
     let cancelled = false;

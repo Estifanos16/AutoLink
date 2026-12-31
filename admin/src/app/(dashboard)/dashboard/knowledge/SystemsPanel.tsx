@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { onCategoriesChanged } from '@/lib/category-events';
 import { useI18n } from '@/lib/i18n';
 import type { CategoryOption, Paged, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
@@ -111,6 +112,9 @@ export default function SystemsPanel() {
       // Duplicate pre-check is best-effort; the API remains authoritative.
     }
   }, [api]);
+
+  // Refresh systems + category options when categories are managed elsewhere.
+  useEffect(() => onCategoriesChanged(() => setReloadKey((k) => k + 1)), []);
 
   useEffect(() => {
     const timer = setTimeout(() => void load(), 200);
