@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { apiBaseUrl, getToken } from '@/lib/auth';
-import { isValidProxyPath } from '@/lib/proxy-path';
-import { isBodylessStatus } from '@/lib/http';
+import { apiBaseUrl, getToken } from '../../../../lib/auth';
+import { isValidProxyPath } from '../../../../lib/proxy-path';
+import { isBodylessStatus } from '../../../../lib/http';
 
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -74,6 +74,7 @@ async function proxy(
 export {
   proxy as GET,
   proxy as POST,
+  proxy as PUT,
   proxy as PATCH,
   proxy as DELETE,
 };
