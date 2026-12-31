@@ -2,6 +2,10 @@
 
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
+import { LangTabs, type ContentLang } from '@/components/lang-tabs';
+import { inputCls } from '@/lib/knowledge';
+import type { CategoryOption } from '@/lib/knowledge';
 
 interface GuideVehicle {
   id: string;
@@ -15,6 +19,7 @@ interface Guide {
   slug: string;
   summary: string | null;
   category: string;
+  categoryKey?: string | null;
   isPublished: boolean;
   publishedAt: string | null;
   updatedAt: string;
@@ -34,6 +39,8 @@ interface Paged<T> {
 
 export default function GuidesPage() {
   const api = useApi();
+  const { t, lang } = useI18n();
+  const [categories, setCategories] = useState<CategoryOption[]>([]);
   const [guides, setGuides] = useState<Guide[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -45,11 +52,15 @@ export default function GuidesPage() {
   const [models, setModels] = useState<ModelOption[]>([]);
   const [linkingId, setLinkingId] = useState<string | null>(null);
   const [linkSelection, setLinkSelection] = useState<string[]>([]);
+  const [formLang, setFormLang] = useState<ContentLang>('en');
 
   const [title, setTitle] = useState('');
   const [category, setCategory] = useState('');
   const [summary, setSummary] = useState('');
   const [content, setContent] = useState('');
+  const [amTitle, setAmTitle] = useState('');
+  const [amSummary, setAmSummary] = useState('');
+  const [amContent, setAmContent] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -65,14 +76,28 @@ export default function GuidesPage() {
       setGuides(res.data);
       setTotal(res.pagination.total);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load guides');
+      setError(e instanceof Error ? e.message : t('guides.failedLoad'));
     }
-  }, [api, page, search, statusFilter]);
+  }, [api, page, search, statusFilter, t]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), 250);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void load(), 250);
+    return () => clearTimeout(timer);
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<{ data: CategoryOption[] }>('admin/guides/categories', {
+      query: { lang },
+    })
+      .then((res) => {
+        if (!cancelled) setCategories(res.data);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [api, lang]);
 
   useEffect(() => {
     let cancelled = false;
@@ -94,75 +119,141 @@ export default function GuidesPage() {
       setNotice(okMessage);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
   async function createGuide(e: React.FormEvent) {
     e.preventDefault();
+    const translations =
+      amTitle.trim() || amSummary.trim() || amContent.trim()
+        ? {
+            am: {
+              ...(amTitle.trim() ? { title: amTitle.trim() } : {}),
+              ...(amSummary.trim() ? { summary: amSummary.trim() } : {}),
+              ...(amContent.trim() ? { content: amContent.trim() } : {}),
+            },
+          }
+        : undefined;
     await run(
       () =>
         api('admin/guides', {
           method: 'POST',
-          body: { title, category, summary: summary || undefined, content },
+          body: {
+            title,
+            category,
+            summary: summary || undefined,
+            content,
+            ...(translations ? { translations } : {}),
+          },
         }),
-      'Guide created',
+      t('guides.guideCreated'),
     );
     setTitle('');
     setCategory('');
     setSummary('');
     setContent('');
+    setAmTitle('');
+    setAmSummary('');
+    setAmContent('');
     setShowForm(false);
   }
 
   const totalPages = Math.max(1, Math.ceil(total / 15));
+  const fieldCls = `${inputCls} w-full`;
 
   return (
     <div>
       <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-500">Maintenance guides for drivers.</span>
+        <span className="text-sm text-slate-500">{t('guides.subtitle')}</span>
         <button
           onClick={() => setShowForm((v) => !v)}
           className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600"
         >
-          {showForm ? 'Close form' : 'New guide'}
+          {showForm ? t('guides.closeForm') : t('guides.newGuide')}
         </button>
       </div>
 
       {showForm && (
         <form onSubmit={createGuide} className="mt-4 space-y-3 card p-5 shadow-sm">
-          <div className="grid gap-3 md:grid-cols-2">
-            <input
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Title"
-              required
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
-            <input
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              placeholder="Category"
-              required
-              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
-            />
+          <div className="flex items-center justify-between">
+            <LangTabs value={formLang} onChange={setFormLang} />
+            <span className="text-xs text-slate-400">
+              {formLang === 'en' ? t('knowledge.langTabs.english') : t('knowledge.langTabs.amharic')}
+            </span>
           </div>
-          <input
-            value={summary}
-            onChange={(e) => setSummary(e.target.value)}
-            placeholder="Summary (optional)"
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
-          <textarea
-            value={content}
-            onChange={(e) => setContent(e.target.value)}
-            placeholder="Content"
-            required
-            rows={6}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
-          />
+
+          {formLang === 'en' ? (
+            <>
+              <div className="grid gap-3 md:grid-cols-2">
+                <input
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  placeholder={t('common.title')}
+                  required
+                  className={fieldCls}
+                />
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  required
+                  className={fieldCls}
+                  aria-label={t('guides.category')}
+                >
+                  <option value="" disabled>
+                    {t('guides.selectCategory')}
+                  </option>
+                  {categories.map((c) => (
+                    <option key={c.value} value={c.value}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <input
+                value={summary}
+                onChange={(e) => setSummary(e.target.value)}
+                placeholder={t('guides.summaryOptional')}
+                className={fieldCls}
+              />
+              <textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder={t('guides.content')}
+                required
+                rows={6}
+                className={fieldCls}
+              />
+            </>
+          ) : (
+            <>
+              <input
+                value={amTitle}
+                onChange={(e) => setAmTitle(e.target.value)}
+                placeholder={`${t('knowledge.langTabs.amharic')} — ${t('common.title')}`}
+                className={fieldCls}
+                dir="auto"
+              />
+              <input
+                value={amSummary}
+                onChange={(e) => setAmSummary(e.target.value)}
+                placeholder={`${t('knowledge.langTabs.amharic')} — ${t('guides.summaryOptional')}`}
+                className={fieldCls}
+                dir="auto"
+              />
+              <textarea
+                value={amContent}
+                onChange={(e) => setAmContent(e.target.value)}
+                placeholder={`${t('knowledge.langTabs.amharic')} — ${t('guides.content')}`}
+                rows={6}
+                className={fieldCls}
+                dir="auto"
+              />
+            </>
+          )}
+
           <button className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600">
-            Create guide
+            {t('guides.createGuide')}
           </button>
         </form>
       )}
@@ -174,7 +265,7 @@ export default function GuidesPage() {
             setSearch(e.target.value);
             setPage(1);
           }}
-          placeholder="Search title or content…"
+          placeholder={t('guides.searchPlaceholder')}
           className="w-72 rounded-lg border border-slate-300 px-3 py-2 text-sm"
         />
         <select
@@ -185,9 +276,9 @@ export default function GuidesPage() {
           }}
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
         >
-          <option value="">All statuses</option>
-          <option value="true">Published</option>
-          <option value="false">Draft</option>
+          <option value="">{t('common.allStatuses')}</option>
+          <option value="true">{t('common.published')}</option>
+          <option value="false">{t('common.draft')}</option>
         </select>
       </div>
 
@@ -198,10 +289,10 @@ export default function GuidesPage() {
         <table className="w-full min-w-[640px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">Title</th>
-              <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Vehicles</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{t('common.title')}</th>
+              <th className="px-4 py-3">{t('guides.category')}</th>
+              <th className="px-4 py-3">{t('guides.vehicles')}</th>
+              <th className="px-4 py-3">{t('common.status')}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -213,10 +304,13 @@ export default function GuidesPage() {
                   <p className="font-medium">{g.title}</p>
                   <p className="text-xs text-slate-400">/{g.slug}</p>
                 </td>
-                <td className="px-4 py-3 text-slate-600">{g.category}</td>
+                <td className="px-4 py-3 text-slate-600">
+                  {categories.find((c) => c.value === (g.categoryKey ?? g.category))?.label ??
+                    g.category}
+                </td>
                 <td className="px-4 py-3 text-slate-600">
                   {g.vehicles.length === 0
-                    ? '—'
+                    ? t('common.dash')
                     : g.vehicles.map((v) => `${v.brand.name} ${v.name}`).join(', ')}
                 </td>
                 <td className="px-4 py-3">
@@ -225,7 +319,7 @@ export default function GuidesPage() {
                       g.isPublished ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                     }`}
                   >
-                    {g.isPublished ? 'Published' : 'Draft'}
+                    {g.isPublished ? t('common.published') : t('common.draft')}
                   </span>
                 </td>
                 <td className="space-x-2 px-4 py-3 text-right">
@@ -240,7 +334,7 @@ export default function GuidesPage() {
                     }}
                     className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    Vehicles
+                    {t('guides.vehicles')}
                   </button>
                   <button
                     onClick={() =>
@@ -250,25 +344,25 @@ export default function GuidesPage() {
                             method: 'PATCH',
                             body: { isPublished: !g.isPublished },
                           }),
-                        g.isPublished ? 'Guide unpublished' : 'Guide published',
+                        g.isPublished ? t('guides.guideUnpublished') : t('guides.guidePublished'),
                       )
                     }
                     className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    {g.isPublished ? 'Unpublish' : 'Publish'}
+                    {g.isPublished ? t('common.unpublish') : t('common.publish')}
                   </button>
                   <button
                     onClick={() => {
-                      if (window.confirm(`Delete "${g.title}"?`)) {
+                      if (window.confirm(t('guides.deleteGuideConfirm', { title: g.title }))) {
                         void run(
                           () => api(`admin/guides/${g.id}`, { method: 'DELETE' }),
-                          'Guide deleted',
+                          t('guides.guideDeleted'),
                         );
                       }
                     }}
                     className="rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                   >
-                    Delete
+                    {t('common.delete')}
                   </button>
                 </td>
               </tr>
@@ -276,7 +370,7 @@ export default function GuidesPage() {
                 <tr>
                   <td colSpan={5} className="bg-slate-50 px-4 py-3">
                     <div className="flex flex-wrap items-center gap-3">
-                      <span className="text-xs font-medium text-slate-500">Linked models:</span>
+                      <span className="text-xs font-medium text-slate-500">{t('guides.linkedModels')}</span>
                       <select
                         multiple
                         value={linkSelection}
@@ -300,18 +394,18 @@ export default function GuidesPage() {
                                   method: 'PUT',
                                   body: { modelIds: linkSelection },
                                 }),
-                              'Vehicle links updated',
+                              t('guides.vehicleLinksUpdated'),
                             ).then(() => setLinkingId(null))
                           }
                           className="rounded-lg bg-brand-500 px-3 py-1 text-xs font-semibold text-ink hover:bg-brand-600"
                         >
-                          Save links
+                          {t('guides.saveLinks')}
                         </button>
                         <button
                           onClick={() => setLinkingId(null)}
                           className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
-                          Cancel
+                          {t('common.cancel')}
                         </button>
                       </div>
                     </div>
@@ -323,7 +417,7 @@ export default function GuidesPage() {
             {guides.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                  No guides found.
+                  {t('guides.noGuides')}
                 </td>
               </tr>
             )}
@@ -334,7 +428,7 @@ export default function GuidesPage() {
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
           <span>
-            Page {page} of {totalPages} · {total} guides
+            {t('guides.pageOf', { page, totalPages, total })}
           </span>
           <div className="space-x-2">
             <button
@@ -342,14 +436,14 @@ export default function GuidesPage() {
               onClick={() => setPage((p) => p - 1)}
               className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
             >
-              Previous
+              {t('common.previous')}
             </button>
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
               className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
             >
-              Next
+              {t('common.next')}
             </button>
           </div>
         </div>

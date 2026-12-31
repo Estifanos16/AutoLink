@@ -9,6 +9,7 @@ import {
   Screen,
 } from '../../../../src/components/Screen';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../../../src/lib/theme';
+import { useI18n } from '../../../../src/lib/i18n';
 import { getBrand } from '../../../../src/features/vehicles/api';
 import { useAuth } from '../../../../src/lib/auth';
 import { useFetch } from '../../../../src/lib/useFetch';
@@ -18,6 +19,7 @@ export default function BrandDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const preferred = user?.vehicle ?? null;
   const { state, reload } = useFetch<BrandDetail>(() => getBrand(id), [id]);
@@ -25,10 +27,10 @@ export default function BrandDetailScreen() {
   return (
     <>
       <Stack.Screen
-        options={{ title: state.status === 'success' ? state.data.name : 'Brand' }}
+        options={{ title: state.status === 'success' ? state.data.name : t('vehicles.brandFallback') }}
       />
       <Screen>
-        {state.status === 'loading' ? <LoadingView label="Loading…" /> : null}
+        {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
@@ -44,14 +46,13 @@ export default function BrandDetailScreen() {
               </View>
               <Text style={styles.heroName}>{state.data.name}</Text>
               <Text style={styles.heroCount}>
-                {state.data.models.length} model
-                {state.data.models.length === 1 ? '' : 's'}
+                {t('common.model', { count: state.data.models.length })}
               </Text>
             </View>
             {state.data.models.length === 0 ? (
               <EmptyView
-                title="No models"
-                subtitle="This brand has no active models yet."
+                title={t('vehicles.noModelsTitle')}
+                subtitle={t('vehicles.noModelsSubBrand')}
                 icon="car-outline"
               />
             ) : (
@@ -63,7 +64,7 @@ export default function BrandDetailScreen() {
                     title={model.name}
                     subtitle={
                       isPreferred
-                        ? 'Your selected vehicle'
+                        ? t('vehicles.yourSelectedVehicle')
                         : (model.description ?? undefined)
                     }
                     icon={
@@ -85,7 +86,7 @@ export default function BrandDetailScreen() {
                           <Text
                             style={[styles.prefBadgeText, { color: colors.accent }]}
                           >
-                            Yours
+                            {t('common.yours')}
                           </Text>
                         </View>
                       ) : undefined

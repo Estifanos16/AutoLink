@@ -6,6 +6,7 @@ import {
   Screen,
 } from '../../src/components/Screen';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../src/lib/theme';
+import { useI18n } from '../../src/lib/i18n';
 
 /**
  * Notification center.
@@ -16,30 +17,30 @@ import { useTheme, useThemedStyles, type ThemeColors } from '../../src/lib/theme
  */
 export default function NotificationsScreen() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   const styles = useThemedStyles(makeStyles);
   return (
     <>
-      <Stack.Screen options={{ title: 'Notifications', headerShown: false }} />
+      <Stack.Screen options={{ title: t('notifications.title'), headerShown: false }} />
       <Screen>
         <View style={styles.header}>
-          <Text style={styles.title}>Notifications</Text>
+          <Text style={styles.title}>{t('notifications.title')}</Text>
           <Text style={styles.subtitle}>
-            Reminders, new guides and account updates will appear here.
+            {t('notifications.subtitle')}
           </Text>
         </View>
         <View style={styles.card}>
           <View style={[styles.iconWrap, { backgroundColor: colors.primarySoft }]}>
             <Ionicons name="notifications-outline" size={26} color={colors.primary} />
           </View>
-          <Text style={styles.cardTitle}>You&apos;re all caught up</Text>
+          <Text style={styles.cardTitle}>{t('notifications.caughtUp')}</Text>
           <Text style={styles.cardBody}>
-            AutoLink doesn&apos;t have a notifications service yet. Check back
-            soon — maintenance reminders and new-guide alerts are on the way.
+            {t('notifications.caughtUpBody')}
           </Text>
         </View>
         <EmptyView
-          title="No notifications"
-          subtitle="Nothing to show right now."
+          title={t('notifications.noNotifications')}
+          subtitle={t('notifications.nothingToShow')}
           icon="notifications-off-outline"
         />
       </Screen>

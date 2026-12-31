@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { SessionUser } from '@/lib/auth';
 import { visibleNavGroups, pageTitleFor, isGroupExpanded, type IconName } from '@/lib/nav';
 import { THEME_STORAGE_KEY, type Theme } from '@/lib/theme';
+import { LANGUAGES, useI18n, type Language } from '@/lib/i18n';
 
 /* ---------- Icons (inline SVG, stroke style) ---------- */
 
@@ -95,6 +96,7 @@ function Icon({ name, className }: { name: keyof typeof ICON_PATHS; className?: 
 /* ---------- Small pieces ---------- */
 
 function Logo({ collapsed }: { collapsed: boolean }) {
+  const { t } = useI18n();
   return (
     <Link href="/dashboard" className="flex items-center gap-3 px-2 py-1" aria-label="AutoLink dashboard">
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-brand-500 text-ink">
@@ -107,7 +109,7 @@ function Logo({ collapsed }: { collapsed: boolean }) {
       <span className={`min-w-0 ${collapsed ? 'md:hidden' : ''}`}>
         <span className="block truncate text-base font-bold leading-tight text-slate-900">AutoLink</span>
         <span className="block text-[11px] font-medium uppercase tracking-wider text-slate-500">
-          Admin Console
+          {t('shell.adminConsole')}
         </span>
       </span>
     </Link>
@@ -115,6 +117,7 @@ function Logo({ collapsed }: { collapsed: boolean }) {
 }
 
 function ThemeToggle() {
+  const { t } = useI18n();
   const [theme, setTheme] = useState<Theme | null>(null);
 
   useEffect(() => {
@@ -137,7 +140,7 @@ function ThemeToggle() {
     <button
       type="button"
       onClick={toggle}
-      aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+      aria-label={theme === 'dark' ? t('shell.switchToLight') : t('shell.switchToDark')}
       className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
     >
       <Icon name={theme === 'dark' ? 'sun' : 'moon'} className="h-5 w-5" />
@@ -152,6 +155,7 @@ async function logout(router: ReturnType<typeof useRouter>) {
 }
 
 function UserMenu({ user }: { user: SessionUser }) {
+  const { t } = useI18n();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -186,7 +190,7 @@ function UserMenu({ user }: { user: SessionUser }) {
         onClick={() => setOpen((v) => !v)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Account menu"
+        aria-label={t('shell.accountMenu')}
         className="flex items-center gap-2 rounded-lg px-2 py-1.5 hover:bg-slate-100"
       >
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-500 text-xs font-bold text-ink">
@@ -212,7 +216,7 @@ function UserMenu({ user }: { user: SessionUser }) {
             <p className="truncate text-xs text-slate-500">{user.email ?? user.phone}</p>
             {user.isOwner && (
               <span className="mt-1 inline-block rounded-full bg-purple-100 px-2 py-0.5 text-[11px] font-medium text-purple-700">
-                Owner
+                {t('shell.owner')}
               </span>
             )}
           </div>
@@ -223,8 +227,85 @@ function UserMenu({ user }: { user: SessionUser }) {
             className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50"
           >
             <Icon name="logout" className="h-4 w-4" />
-            Sign out
+            {t('shell.signOut')}
           </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function LanguageMenu() {
+  const { lang, setLang, t, syncError } = useI18n();
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDown(e: MouseEvent) {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
+
+  const current = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0];
+
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={t('language.label')}
+        className="flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4" aria-hidden="true">
+          <circle cx="12" cy="12" r="10" />
+          <path d="M2 12h20" />
+          <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+        </svg>
+        <span className="hidden sm:inline">{current.nativeLabel}</span>
+        <Icon name="chevronDown" className="h-3.5 w-3.5 text-slate-400" />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-slate-200 bg-surface p-1.5 shadow-lg"
+        >
+          {LANGUAGES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              role="menuitemradio"
+              aria-checked={lang === l.code}
+              onClick={() => {
+                setLang(l.code as Language);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center justify-between rounded-lg px-3 py-2 text-sm font-medium ${
+                lang === l.code
+                  ? 'bg-brand-500/15 text-brand-600 dark:text-brand-400'
+                  : 'text-slate-700 hover:bg-slate-100'
+              }`}
+            >
+              {l.nativeLabel}
+              {lang === l.code && <span aria-hidden="true">✓</span>}
+            </button>
+          ))}
+          {syncError && (
+            <p role="alert" className="mt-1 border-t border-slate-200 px-3 py-2 text-xs text-amber-700">
+              {t('language.saveFailed')}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -240,13 +321,16 @@ export default function AppShell({
   user: SessionUser;
   children: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [closedGroups, setClosedGroups] = useState<ReadonlySet<string>>(new Set());
   const groups = visibleNavGroups(user.isOwner);
-  const { title, group } = pageTitleFor(pathname);
+  const { titleKey, groupKey } = pageTitleFor(pathname);
+  const title = t(titleKey);
+  const group = groupKey ? t(groupKey) : null;
 
   useEffect(() => {
     try {
@@ -304,7 +388,7 @@ export default function AppShell({
         <button
           type="button"
           onClick={toggleCollapsed}
-          aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+          aria-label={collapsed ? t('shell.expandSidebar') : t('shell.collapseSidebar')}
           className="hidden h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-600 md:flex"
         >
           <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
@@ -314,15 +398,15 @@ export default function AppShell({
       <nav aria-label="Primary" className="min-h-0 flex-1 overflow-y-auto px-3 py-4">
         {groups.map((g, gi) => {
           const containsActive = g.items.some((item) => isActive(item.href));
-          const open = collapsed || isGroupExpanded(closedGroups, g.label, containsActive);
+          const open = collapsed || isGroupExpanded(closedGroups, g.labelKey, containsActive);
           return (
             <div
-              key={g.label}
+              key={g.labelKey}
               className={gi > 0 ? 'mt-5 border-t border-slate-200/70 pt-4' : ''}
             >
               <button
                 type="button"
-                onClick={() => toggleGroup(g.label)}
+                onClick={() => toggleGroup(g.labelKey)}
                 aria-expanded={open}
                 className={`group/head flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left ${
                   collapsed ? 'md:hidden' : ''
@@ -330,7 +414,7 @@ export default function AppShell({
               >
                 <span className="h-3.5 w-1 shrink-0 rounded-full bg-brand-500" aria-hidden="true" />
                 <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-slate-500 transition-colors group-hover/head:text-slate-700">
-                  {g.label}
+                  {t(g.labelKey)}
                 </span>
                 <Icon
                   name="chevronDown"
@@ -347,7 +431,7 @@ export default function AppShell({
                       <li key={item.href}>
                         <Link
                           href={item.href}
-                          title={collapsed ? item.label : undefined}
+                          title={collapsed ? t(item.labelKey) : undefined}
                           onClick={() => setMobileOpen(false)}
                           aria-current={active ? 'page' : undefined}
                           className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
@@ -360,7 +444,7 @@ export default function AppShell({
                             name={item.icon}
                             className={`h-5 w-5 shrink-0 ${active ? 'text-brand-500' : 'text-slate-400'}`}
                           />
-                          <span className={collapsed ? 'md:hidden' : undefined}>{item.label}</span>
+                          <span className={collapsed ? 'md:hidden' : undefined}>{t(item.labelKey)}</span>
                         </Link>
                       </li>
                     );
@@ -390,13 +474,13 @@ export default function AppShell({
         <button
           type="button"
           onClick={() => void logout(router)}
-          title={collapsed ? 'Sign out' : undefined}
+          title={collapsed ? t('shell.signOut') : undefined}
           className={`mt-1 flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-500 hover:bg-slate-100 hover:text-red-600 ${
             collapsed ? 'md:justify-center md:px-0' : ''
           }`}
         >
           <Icon name="logout" className="h-4 w-4 shrink-0" />
-          <span className={collapsed ? 'md:hidden' : undefined}>Sign out</span>
+          <span className={collapsed ? 'md:hidden' : undefined}>{t('shell.signOut')}</span>
         </button>
       </div>
     </>
@@ -421,7 +505,7 @@ export default function AppShell({
         <button
           type="button"
           onClick={() => setMobileOpen(false)}
-          aria-label="Close navigation"
+          aria-label={t('shell.closeNavigation')}
           className="absolute right-3 top-4 flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-100 md:hidden"
         >
           <Icon name="close" className="h-5 w-5" />
@@ -433,7 +517,7 @@ export default function AppShell({
           <button
             type="button"
             onClick={() => setMobileOpen(true)}
-            aria-label="Open navigation menu"
+            aria-label={t('shell.openNavigation')}
             aria-expanded={mobileOpen}
             className="flex h-9 w-9 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 md:hidden"
           >
@@ -448,6 +532,7 @@ export default function AppShell({
             <h1 className="truncate text-base font-semibold text-slate-900 sm:text-lg">{title}</h1>
           </div>
           <ThemeToggle />
+          <LanguageMenu />
           <UserMenu user={user} />
         </header>
         <main className="flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</main>

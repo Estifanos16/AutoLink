@@ -1,4 +1,5 @@
 import { apiRequest } from '../../lib/api';
+import type { LanguageCode } from '../../lib/i18n';
 import type {
   BrandDetail,
   ModelOverview,
@@ -44,6 +45,8 @@ export function getModel(id: string) {
   return apiRequest<VehicleModel>(`/vehicles/models/${id}`);
 }
 
-export function getModelOverview(id: string) {
-  return apiRequest<ModelOverview>(`/vehicles/models/${id}/overview`);
+export function getModelOverview(id: string, lang?: LanguageCode) {
+  return apiRequest<ModelOverview>(
+    `/vehicles/models/${id}/overview${lang ? `?lang=${lang}` : ''}`,
+  );
 }

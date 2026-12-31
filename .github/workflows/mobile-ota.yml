@@ -1,18 +1,30 @@
 name: Mobile OTA Update
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'mobile/**'
-      - '.github/workflows/mobile-ota.yml'
   workflow_dispatch:
+    inputs:
+      channel:
+        description: 'EAS Update channel to publish to'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
+      environment:
+        description: 'EAS environment for the update'
+        required: true
+        default: 'preview'
+        type: choice
+        options:
+          - preview
+          - production
 
 permissions:
   contents: read
 
 concurrency:
-  group: mobile-ota-production
+  group: mobile-ota
   cancel-in-progress: false
 
 jobs:
@@ -93,7 +105,7 @@ jobs:
           fi
 
   publish:
-    name: Publish EAS production update
+    name: Publish EAS update
     needs: [checks, ota-compat]
     if: >-
       github.ref == 'refs/heads/main' &&
@@ -122,8 +134,8 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: >
           npx --yes eas-cli@28.5.0 update
-          --channel production
-          --environment production
+          --channel ${{ inputs.channel }}
+          --environment ${{ inputs.environment }}
           --platform android
-          --message "Production update: ${{ github.sha }}"
+          --message "${{ inputs.channel }} update: ${{ github.sha }}"
           --non-interactive

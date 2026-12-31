@@ -24,12 +24,13 @@ import {
   listGuides,
 } from '../../../src/features/guides/api';
 import { useFetch } from '../../../src/lib/useFetch';
+import { useI18n } from '../../../src/lib/i18n';
 import {
   useTheme,
   useThemedStyles,
   type ThemeColors,
 } from '../../../src/lib/theme';
-import type { Guide, Paginated } from '../../../src/lib/types';
+import type { CategoryOption, Guide, Paginated } from '../../../src/lib/types';
 
 const PAGE_SIZE = 20;
 
@@ -42,6 +43,7 @@ interface ExtraState {
 
 export default function GuidesScreen() {
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
@@ -59,16 +61,17 @@ export default function GuidesScreen() {
     return () => clearTimeout(t);
   }, [search]);
 
-  const queryKey = `${debouncedSearch}|${category ?? ''}`;
+  const queryKey = `${debouncedSearch}|${category ?? ''}|${language}`;
   const query = {
     pageSize: PAGE_SIZE,
     search: debouncedSearch || undefined,
     category,
+    lang: language,
   };
 
-  const categoriesState = useFetch<{ data: string[] }>(
-    () => listGuideCategories(),
-    [],
+  const categoriesState = useFetch<{ data: CategoryOption[] }>(
+    () => listGuideCategories(language),
+    [language],
   );
   const categories =
     categoriesState.state.status === 'success'
@@ -123,14 +126,14 @@ export default function GuidesScreen() {
     <>
       <Stack.Screen
         options={{
-          title: 'Guides',
+          title: t('guides.title'),
           headerShown: false,
           headerRight: () => (
             <Pressable
               onPress={() => router.push('/guides/favorites')}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Favorites"
+              accessibilityLabel={t('guides.favorites')}
               style={{ marginRight: 16 }}
             >
               <Ionicons name="heart-outline" size={24} color={colors.accent} />
@@ -142,15 +145,15 @@ export default function GuidesScreen() {
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.title}>Learning Library</Text>
+              <Text style={styles.title}>{t('guides.title')}</Text>
               <Text style={styles.subtitle}>
-                Guides for maintaining your vehicle.
+                {t('guides.subtitle')}
               </Text>
             </View>
             <Pressable
               onPress={() => router.push('/guides/favorites')}
               accessibilityRole="button"
-              accessibilityLabel="Favorites"
+              accessibilityLabel={t('guides.favorites')}
               style={[
                 styles.favBtn,
                 { borderColor: colors.border, backgroundColor: colors.surface },
@@ -158,14 +161,14 @@ export default function GuidesScreen() {
             >
               <Ionicons name="heart-outline" size={18} color={colors.accent} />
               <Text style={[styles.favBtnText, { color: colors.text }]}>
-                Saved
+                {t('guides.saved')}
               </Text>
             </Pressable>
           </View>
         </View>
         <View style={styles.controls}>
           <SearchInput
-            placeholder="Search guides…"
+            placeholder={t('guides.searchPlaceholder')}
             value={search}
             onChangeText={setSearch}
           />
@@ -176,16 +179,16 @@ export default function GuidesScreen() {
               contentContainerStyle={styles.chips}
             >
               <Chip
-                label="All"
+                label={t('common.all')}
                 active={category === undefined}
                 onPress={() => setCategory(undefined)}
               />
               {categories.map((c) => (
                 <Chip
-                  key={c}
-                  label={c}
-                  active={category === c}
-                  onPress={() => setCategory(c)}
+                  key={c.value}
+                  label={c.label}
+                  active={category === c.value}
+                  onPress={() => setCategory(c.value)}
                 />
               ))}
             </ScrollView>
@@ -193,7 +196,7 @@ export default function GuidesScreen() {
         </View>
 
         {guidesState.state.status === 'loading' ? (
-          <LoadingView label="Loading guides…" />
+          <LoadingView label={t('guides.loading')} />
         ) : null}
         {guidesState.state.status === 'error' ? (
           <ErrorView
@@ -203,8 +206,8 @@ export default function GuidesScreen() {
         ) : null}
         {guidesState.state.status === 'success' && guides.length === 0 ? (
           <EmptyView
-            title="No guides found"
-            subtitle="Try a different search or category."
+            title={t('guides.noResults')}
+            subtitle={t('guides.noResultsSub')}
             icon="book-outline"
           />
         ) : null}
@@ -219,7 +222,7 @@ export default function GuidesScreen() {
             onEndReachedThreshold={0.4}
             ListFooterComponent={
               loadingMore ? (
-                <LoadingView label="Loading more…" />
+                <LoadingView label={t('guides.loadingMore')} />
               ) : undefined
             }
             renderItem={({ item }) => (
@@ -269,7 +272,7 @@ export default function GuidesScreen() {
                   ) : null}
                   {item.publishedAt ? (
                     <Text style={styles.cardDate}>
-                      {formatDate(item.publishedAt)}
+                      {formatDate(item.publishedAt, language)}
                     </Text>
                   ) : null}
                 </Pressable>

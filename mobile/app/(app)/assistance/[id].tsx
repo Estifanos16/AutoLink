@@ -10,6 +10,7 @@ import {
 } from '../../../src/components/Screen';
 import { getAssistanceRequest } from '../../../src/features/assistance/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n } from '../../../src/lib/i18n';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
   useTheme,
@@ -22,6 +23,7 @@ export default function AssistanceDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { token } = useAuth();
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const { state, reload } = useFetch<AssistanceRequest>(
     () =>
@@ -33,7 +35,7 @@ export default function AssistanceDetailScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ title: 'Request details' }} />
+      <Stack.Screen options={{ title: t('assistance.requestDetails') }} />
       <Screen>
         {state.status === 'loading' ? <LoadingView /> : null}
         {state.status === 'error' ? (
@@ -62,17 +64,17 @@ export default function AssistanceDetailScreen() {
               <View
                 style={[styles.meta, { borderTopColor: colors.border }]}
               >
-                <Text style={styles.metaLabel}>Submitted</Text>
+                <Text style={styles.metaLabel}>{t('assistance.submitted')}</Text>
                 <Text style={styles.metaValue}>
-                  {formatDate(state.data.createdAt)}
+                  {formatDate(state.data.createdAt, language)}
                 </Text>
               </View>
               <View
                 style={[styles.meta, { borderTopColor: colors.border }]}
               >
-                <Text style={styles.metaLabel}>Last updated</Text>
+                <Text style={styles.metaLabel}>{t('assistance.lastUpdated')}</Text>
                 <Text style={styles.metaValue}>
-                  {formatDate(state.data.updatedAt)}
+                  {formatDate(state.data.updatedAt, language)}
                 </Text>
               </View>
             </View>

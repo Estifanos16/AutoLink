@@ -16,6 +16,7 @@ import {
   componentListQuerySchema,
   componentUpdateSchema,
   datasetSourceCreateSchema,
+  langQuerySchema,
   datasetSourceJsonSchema,
   datasetSourceUpdateSchema,
   mediaCreateSchema,
@@ -44,14 +45,25 @@ import {
   procedureSelect,
   systemDetailSelect,
   systemSelect,
-  toComponentDto,
+  toComponentAdminDto,
   toDatasetSourceDto,
-  toMediaDto,
-  toProblemDto,
-  toProcedureDto,
-  toSystemDetailDto,
-  toSystemDto,
+  toMediaAdminDto,
+  toProblemAdminDto,
+  toProcedureAdminDto,
+  toSystemAdminDto,
+  toSystemDetailAdminDto,
 } from '../lib/knowledge.js';
+import { syncTranslations } from '../lib/translations.js';
+import {
+  deleteCategoryTranslations,
+  isCategoryScope,
+  isLegacyCategoryRequest,
+  legacyCategoryValues,
+  listCategoryOptions,
+  listManagedCategories,
+  upsertCategoryTranslation,
+} from '../lib/categories.js';
+import { DEFAULT_LANGUAGE, isLanguageCode } from '../lib/i18n.js';
 
 const paginated = (items: Record<string, unknown>) => ({
   type: 'object',
@@ -148,6 +160,16 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
                 { slug: { contains: search, mode: 'insensitive' as const } },
                 { description: { contains: search, mode: 'insensitive' as const } },
                 { category: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { name: { contains: search, mode: 'insensitive' as const } },
+                        { description: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -163,7 +185,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         prisma.vehicleSystem.count({ where }),
       ]);
       return {
-        data: data.map((s) => toSystemDto(s)),
+        data: data.map(toSystemAdminDto),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -190,7 +212,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: systemDetailSelect,
       });
       if (!system) return sendError(reply, 404, 'Not Found', 'System not found');
-      return toSystemDetailDto(system);
+      return toSystemDetailAdminDto(system);
     },
   });
 
@@ -215,17 +237,23 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     },
     handler: async (request, reply) => {
       const input = systemCreateSchema.parse(request.body);
+      const { translations, ...data } = input;
       try {
         const system = await prisma.vehicleSystem.create({
           data: {
-            name: input.name,
-            slug: input.slug,
-            description: input.description,
-            category: input.category,
+            name: data.name,
+            slug: data.slug,
+            description: data.description,
+            category: data.category,
           },
           select: systemSelect,
         });
-        return reply.code(201).send(toSystemDto(system));
+        await syncTranslations(prisma, 'vehicleSystem', system.id, translations);
+        const fresh = await prisma.vehicleSystem.findUniqueOrThrow({
+          where: { id: system.id },
+          select: systemSelect,
+        });
+        return reply.code(201).send(toSystemAdminDto(fresh));
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A system with this name or slug already exists');
@@ -238,14 +266,33 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
   app.get('/systems/categories', {
     schema: {
       tags: ['Admin - Knowledge'],
-      summary: 'List distinct system categories (admin)',
-      description: 'Returns the distinct, non-empty categories used by existing systems.',
+      summary: 'List system categories (admin)',
+      description:
+        'Returns categories used by systems plus admin-managed categories, with display labels resolved for the requested language.',
       security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(z.object({ lang: langQuerySchema })),
       response: {
         200: {
           type: 'object',
           properties: {
-            data: { type: 'array', items: { type: 'string' } },
+            data: {
+              type: 'array',
+              // Legacy clients (no `lang` param) receive plain strings.
+              items: {
+                anyOf: [
+                  { type: 'string' },
+                  {
+                    type: 'object',
+                    properties: {
+                      value: { type: 'string' },
+                      label: { type: 'string' },
+                      language: { type: 'string' },
+                    },
+                    required: ['value', 'label', 'language'],
+                  },
+                ],
+              },
+            },
           },
           required: ['data'],
         },
@@ -254,18 +301,188 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         403: errorJsonSchema,
       },
     },
-    handler: async () => {
-      const rows = await prisma.vehicleSystem.findMany({
-        where: { category: { not: null } },
-        select: { category: true },
-        distinct: ['category'],
-        orderBy: { category: 'asc' },
+    handler: async (request) => {
+      const legacy = isLegacyCategoryRequest(request.query);
+      const { lang } = z.object({ lang: langQuerySchema }).parse(request.query ?? {});
+      const options = await listCategoryOptions('system', {
+        lang: lang ?? DEFAULT_LANGUAGE,
+        includeManaged: true,
       });
-      const categories = rows
-        .map((r) => r.category as string)
-        .map((c) => c.trim())
-        .filter((c) => c.length > 0);
-      return { data: [...new Set(categories)].sort((a, b) => a.localeCompare(b)) };
+      return { data: legacy ? legacyCategoryValues(options) : options };
+    },
+  });
+
+  // ---------- Category translation management ----------
+
+  const categoryScopeQuery = z.object({ scope: z.string() });
+
+  app.get('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'List managed knowledge categories (admin)',
+      description:
+        'Returns every system/guide category with its stored translations and usage count.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(categoryScopeQuery),
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  category: { type: 'string' },
+                  usageCount: { type: 'integer' },
+                  inUse: { type: 'boolean' },
+                  managed: { type: 'boolean' },
+                  translations: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        language: { type: 'string' },
+                        name: { type: 'string' },
+                      },
+                      required: ['language', 'name'],
+                    },
+                  },
+                },
+                required: ['category', 'usageCount', 'inUse', 'managed', 'translations'],
+              },
+            },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const { scope } = categoryScopeQuery.parse(request.query);
+      if (!isCategoryScope(scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      return { data: await listManagedCategories(scope) };
+    },
+  });
+
+  app.put('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'Upsert a category translation (admin)',
+      description:
+        'Creates or updates the display name for one (scope, category, language). The category string itself is the canonical English value stored on entities.',
+      security: [{ bearerAuth: [] }],
+      body: doc({
+        scope: { type: 'string', enum: ['system', 'guide'] },
+        category: { type: 'string', description: 'Canonical English category value' },
+        language: { type: 'string', description: 'Language code (e.g. "am")' },
+        name: { type: 'string', description: 'Display name in that language' },
+      }),
+      response: {
+        200: {
+          type: 'object',
+          properties: {
+            data: {
+              type: 'object',
+              properties: {
+                scope: { type: 'string' },
+                category: { type: 'string' },
+                language: { type: 'string' },
+                name: { type: 'string' },
+              },
+              required: ['scope', 'category', 'language', 'name'],
+            },
+          },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = z
+        .object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10),
+          name: z.string().trim().min(1).max(120),
+        })
+        .parse(request.body);
+      if (!isCategoryScope(input.scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      if (!isLanguageCode(input.language)) {
+        return sendError(reply, 400, 'Bad Request', `Unsupported language "${input.language}"`);
+      }
+      const row = await upsertCategoryTranslation(
+        prisma,
+        input.scope,
+        input.category,
+        input.language,
+        input.name,
+      );
+      return {
+        data: {
+          scope: row.scope,
+          category: row.category,
+          language: row.language,
+          name: row.name,
+        },
+      };
+    },
+  });
+
+  app.delete('/categories', {
+    schema: {
+      tags: ['Admin - Knowledge'],
+      summary: 'Delete category translations (admin)',
+      description:
+        'Removes translation rows for a category. Entities keep their canonical category value; only managed display names are removed. Omit `language` to remove all rows for the category.',
+      security: [{ bearerAuth: [] }],
+      querystring: jsonSchema(
+        z.object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10).optional(),
+        }),
+      ),
+      response: {
+        200: {
+          type: 'object',
+          properties: { data: { type: 'object', properties: { deleted: { type: 'integer' } } } },
+          required: ['data'],
+        },
+        400: errorJsonSchema,
+        401: errorJsonSchema,
+        403: errorJsonSchema,
+      },
+    },
+    handler: async (request, reply) => {
+      const input = z
+        .object({
+          scope: z.string(),
+          category: z.string().trim().min(1).max(120),
+          language: z.string().trim().min(1).max(10).optional(),
+        })
+        .parse(request.query);
+      if (!isCategoryScope(input.scope)) {
+        return sendError(reply, 400, 'Bad Request', 'scope must be "system" or "guide"');
+      }
+      if (input.language && !isLanguageCode(input.language)) {
+        return sendError(reply, 400, 'Bad Request', `Unsupported language "${input.language}"`);
+      }
+      const result = await deleteCategoryTranslations(
+        prisma,
+        input.scope,
+        input.category,
+        input.language,
+      );
+      return { data: { deleted: result.count } };
     },
   });
 
@@ -358,6 +575,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
               },
               select: { id: true },
             });
+            await syncTranslations(tx, 'vehicleSystem', row.id, s.translations);
             ids.push(row.id);
           }
           return ids;
@@ -369,7 +587,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           orderBy: { name: 'asc' },
         });
         return reply.code(201).send({
-          data: created.map((s) => toSystemDto(s)),
+          data: created.map(toSystemAdminDto),
           count: created.length,
         });
       } catch (error) {
@@ -406,6 +624,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
       const input = systemUpdateSchema.parse(request.body);
+      const { translations, ...fields } = input;
       const existing = await prisma.vehicleSystem.findUnique({
         where: { id },
         select: { id: true },
@@ -415,15 +634,20 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         const system = await prisma.vehicleSystem.update({
           where: { id },
           data: {
-            ...(input.name !== undefined ? { name: input.name } : {}),
-            ...(input.slug !== undefined ? { slug: input.slug } : {}),
-            ...(input.description !== undefined ? { description: input.description } : {}),
-            ...(input.category !== undefined ? { category: input.category } : {}),
-            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+            ...(fields.name !== undefined ? { name: fields.name } : {}),
+            ...(fields.slug !== undefined ? { slug: fields.slug } : {}),
+            ...(fields.description !== undefined ? { description: fields.description } : {}),
+            ...(fields.category !== undefined ? { category: fields.category } : {}),
+            ...(fields.isActive !== undefined ? { isActive: fields.isActive } : {}),
           },
           select: systemSelect,
         });
-        return toSystemDto(system);
+        await syncTranslations(prisma, 'vehicleSystem', id, translations);
+        const fresh = await prisma.vehicleSystem.findUniqueOrThrow({
+          where: { id },
+          select: systemSelect,
+        });
+        return toSystemAdminDto(fresh);
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A system with this name or slug already exists');
@@ -488,6 +712,18 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
               OR: [
                 { name: { contains: search, mode: 'insensitive' as const } },
                 { description: { contains: search, mode: 'insensitive' as const } },
+                {
+                  translations: {
+                    some: {
+                      OR: [
+                        { name: { contains: search, mode: 'insensitive' as const } },
+                        { description: { contains: search, mode: 'insensitive' as const } },
+                        { purpose: { contains: search, mode: 'insensitive' as const } },
+                        { location: { contains: search, mode: 'insensitive' as const } },
+                      ],
+                    },
+                  },
+                },
               ],
             }
           : {}),
@@ -503,7 +739,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         prisma.vehicleComponent.count({ where }),
       ]);
       return {
-        data: data.map(toComponentDto),
+        data: data.map(toComponentAdminDto),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -530,7 +766,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: componentSelect,
       });
       if (!component) return sendError(reply, 404, 'Not Found', 'Component not found');
-      return toComponentDto(component);
+      return toComponentAdminDto(component);
     },
   });
 
@@ -557,23 +793,29 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     },
     handler: async (request, reply) => {
       const input = componentCreateSchema.parse(request.body);
+      const { translations, ...data } = input;
       const system = await prisma.vehicleSystem.findUnique({
-        where: { id: input.systemId },
+        where: { id: data.systemId },
         select: { id: true },
       });
       if (!system) return sendError(reply, 404, 'Not Found', 'System not found');
       try {
         const component = await prisma.vehicleComponent.create({
           data: {
-            systemId: input.systemId,
-            name: input.name,
-            description: input.description,
-            purpose: input.purpose,
-            location: input.location,
+            systemId: data.systemId,
+            name: data.name,
+            description: data.description,
+            purpose: data.purpose,
+            location: data.location,
           },
           select: componentSelect,
         });
-        return reply.code(201).send(toComponentDto(component));
+        await syncTranslations(prisma, 'vehicleComponent', component.id, translations);
+        const fresh = await prisma.vehicleComponent.findUniqueOrThrow({
+          where: { id: component.id },
+          select: componentSelect,
+        });
+        return reply.code(201).send(toComponentAdminDto(fresh));
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A component with this name already exists in this system');
@@ -609,14 +851,15 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
       const input = componentUpdateSchema.parse(request.body);
+      const { translations, ...fields } = input;
       const existing = await prisma.vehicleComponent.findUnique({
         where: { id },
         select: { id: true },
       });
       if (!existing) return sendError(reply, 404, 'Not Found', 'Component not found');
-      if (input.systemId) {
+      if (fields.systemId) {
         const system = await prisma.vehicleSystem.findUnique({
-          where: { id: input.systemId },
+          where: { id: fields.systemId },
           select: { id: true },
         });
         if (!system) return sendError(reply, 404, 'Not Found', 'System not found');
@@ -625,16 +868,21 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         const component = await prisma.vehicleComponent.update({
           where: { id },
           data: {
-            ...(input.systemId !== undefined ? { systemId: input.systemId } : {}),
-            ...(input.name !== undefined ? { name: input.name } : {}),
-            ...(input.description !== undefined ? { description: input.description } : {}),
-            ...(input.purpose !== undefined ? { purpose: input.purpose } : {}),
-            ...(input.location !== undefined ? { location: input.location } : {}),
-            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+            ...(fields.systemId !== undefined ? { systemId: fields.systemId } : {}),
+            ...(fields.name !== undefined ? { name: fields.name } : {}),
+            ...(fields.description !== undefined ? { description: fields.description } : {}),
+            ...(fields.purpose !== undefined ? { purpose: fields.purpose } : {}),
+            ...(fields.location !== undefined ? { location: fields.location } : {}),
+            ...(fields.isActive !== undefined ? { isActive: fields.isActive } : {}),
           },
           select: componentSelect,
         });
-        return toComponentDto(component);
+        await syncTranslations(prisma, 'vehicleComponent', id, translations);
+        const fresh = await prisma.vehicleComponent.findUniqueOrThrow({
+          where: { id },
+          select: componentSelect,
+        });
+        return toComponentAdminDto(fresh);
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A component with this name already exists in this system');
@@ -702,6 +950,16 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           OR: [
             { title: { contains: q.search, mode: 'insensitive' as const } },
             { summary: { contains: q.search, mode: 'insensitive' as const } },
+            {
+              translations: {
+                some: {
+                  OR: [
+                    { title: { contains: q.search, mode: 'insensitive' as const } },
+                    { summary: { contains: q.search, mode: 'insensitive' as const } },
+                  ],
+                },
+              },
+            },
           ],
         }
       : {}),
@@ -734,7 +992,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         prisma.maintenanceProcedure.count({ where }),
       ]);
       return {
-        data: data.map(toProcedureDto),
+        data: data.map(toProcedureAdminDto),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -761,7 +1019,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: procedureSelect,
       });
       if (!procedure) return sendError(reply, 404, 'Not Found', 'Procedure not found');
-      return toProcedureDto(procedure);
+      return toProcedureAdminDto(procedure);
     },
   });
 
@@ -790,12 +1048,13 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         const comp = await prisma.vehicleComponent.findUnique({ where: { id: input.componentId }, select: { id: true } });
         if (!comp) return sendError(reply, 404, 'Not Found', 'Component not found');
       }
-      const { vehicleModelIds, ...data } = input;
+      const { vehicleModelIds, translations, ...data } = input;
       try {
         const procedure = await prisma.maintenanceProcedure.create({
           data: { ...data, isPublished: false },
           select: procedureSelect,
         });
+        await syncTranslations(prisma, 'maintenanceProcedure', procedure.id, translations);
         if (vehicleModelIds?.length) {
           await syncVehicleLinks('procedureVehicle', 'procedureId', procedure.id, vehicleModelIds);
         }
@@ -803,7 +1062,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           where: { id: procedure.id },
           select: procedureSelect,
         });
-        return reply.code(201).send(toProcedureDto(fresh));
+        return reply.code(201).send(toProcedureAdminDto(fresh));
       } catch (error) {
         if (error instanceof Error && error.message === 'INVALID_MODEL_IDS') {
           return sendError(reply, 404, 'Not Found', 'One or more vehicle models not found');
@@ -836,7 +1095,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: { id: true, isPublished: true, publishedAt: true },
       });
       if (!existing) return sendError(reply, 404, 'Not Found', 'Procedure not found');
-      const { vehicleModelIds, isPublished, ...rest } = input;
+      const { vehicleModelIds, isPublished, translations, ...rest } = input;
       try {
         await prisma.maintenanceProcedure.update({
           where: { id },
@@ -852,6 +1111,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
               : {}),
           },
         });
+        await syncTranslations(prisma, 'maintenanceProcedure', id, translations);
         if (vehicleModelIds) {
           await syncVehicleLinks('procedureVehicle', 'procedureId', id, vehicleModelIds);
         }
@@ -859,7 +1119,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           where: { id },
           select: procedureSelect,
         });
-        return toProcedureDto(fresh);
+        return toProcedureAdminDto(fresh);
       } catch (error) {
         if (error instanceof Error && error.message === 'INVALID_MODEL_IDS') {
           return sendError(reply, 404, 'Not Found', 'One or more vehicle models not found');
@@ -940,7 +1200,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         prisma.vehicleProblem.count({ where }),
       ]);
       return {
-        data: data.map(toProblemDto),
+        data: data.map(toProblemAdminDto),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -967,7 +1227,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: problemSelect,
       });
       if (!problem) return sendError(reply, 404, 'Not Found', 'Problem not found');
-      return toProblemDto(problem);
+      return toProblemAdminDto(problem);
     },
   });
 
@@ -996,12 +1256,13 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         const comp = await prisma.vehicleComponent.findUnique({ where: { id: input.componentId }, select: { id: true } });
         if (!comp) return sendError(reply, 404, 'Not Found', 'Component not found');
       }
-      const { vehicleModelIds, ...data } = input;
+      const { vehicleModelIds, translations, ...data } = input;
       try {
         const problem = await prisma.vehicleProblem.create({
           data: { ...data, isPublished: false },
           select: problemSelect,
         });
+        await syncTranslations(prisma, 'vehicleProblem', problem.id, translations);
         if (vehicleModelIds?.length) {
           await syncVehicleLinks('problemVehicle', 'problemId', problem.id, vehicleModelIds);
         }
@@ -1009,7 +1270,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           where: { id: problem.id },
           select: problemSelect,
         });
-        return reply.code(201).send(toProblemDto(fresh));
+        return reply.code(201).send(toProblemAdminDto(fresh));
       } catch (error) {
         if (error instanceof Error && error.message === 'INVALID_MODEL_IDS') {
           return sendError(reply, 404, 'Not Found', 'One or more vehicle models not found');
@@ -1042,7 +1303,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         select: { id: true, isPublished: true, publishedAt: true },
       });
       if (!existing) return sendError(reply, 404, 'Not Found', 'Problem not found');
-      const { vehicleModelIds, isPublished, ...rest } = input;
+      const { vehicleModelIds, isPublished, translations, ...rest } = input;
       try {
         await prisma.vehicleProblem.update({
           where: { id },
@@ -1058,6 +1319,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
               : {}),
           },
         });
+        await syncTranslations(prisma, 'vehicleProblem', id, translations);
         if (vehicleModelIds) {
           await syncVehicleLinks('problemVehicle', 'problemId', id, vehicleModelIds);
         }
@@ -1065,7 +1327,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           where: { id },
           select: problemSelect,
         });
-        return toProblemDto(fresh);
+        return toProblemAdminDto(fresh);
       } catch (error) {
         if (error instanceof Error && error.message === 'INVALID_MODEL_IDS') {
           return sendError(reply, 404, 'Not Found', 'One or more vehicle models not found');
@@ -1136,7 +1398,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         prisma.mediaAsset.count({ where }),
       ]);
       return {
-        data: data.map(toMediaDto),
+        data: data.map(toMediaAdminDto),
         pagination: paginationMeta(page, pageSize, total),
       };
     },
@@ -1170,23 +1432,29 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     },
     handler: async (request, reply) => {
       const input = mediaCreateSchema.parse(request.body);
+      const { translations, ...data } = input;
       try {
         const media = await prisma.mediaAsset.create({
           data: {
-            type: input.type,
-            url: input.url,
-            title: input.title,
-            description: input.description,
-            altText: input.altText,
-            source: input.source,
-            license: input.license,
-            attribution: input.attribution,
-            ownerType: input.ownerType,
-            ownerId: input.ownerId ?? null,
+            type: data.type,
+            url: data.url,
+            title: data.title,
+            description: data.description,
+            altText: data.altText,
+            source: data.source,
+            license: data.license,
+            attribution: data.attribution,
+            ownerType: data.ownerType,
+            ownerId: data.ownerId ?? null,
           },
           select: mediaSelect,
         });
-        return reply.code(201).send(toMediaDto(media));
+        await syncTranslations(prisma, 'mediaAsset', media.id, translations);
+        const fresh = await prisma.mediaAsset.findUniqueOrThrow({
+          where: { id: media.id },
+          select: mediaSelect,
+        });
+        return reply.code(201).send(toMediaAdminDto(fresh));
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A media asset with this URL already exists');
@@ -1227,6 +1495,7 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
     handler: async (request, reply) => {
       const id = uuidSchema.parse((request.params as { id: string }).id);
       const input = mediaUpdateSchema.parse(request.body);
+      const { translations, ...fields } = input;
       const existing = await prisma.mediaAsset.findUnique({
         where: { id },
         select: { id: true },
@@ -1236,21 +1505,26 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
         const media = await prisma.mediaAsset.update({
           where: { id },
           data: {
-            ...(input.type !== undefined ? { type: input.type } : {}),
-            ...(input.url !== undefined ? { url: input.url } : {}),
-            ...(input.title !== undefined ? { title: input.title } : {}),
-            ...(input.description !== undefined ? { description: input.description } : {}),
-            ...(input.altText !== undefined ? { altText: input.altText } : {}),
-            ...(input.source !== undefined ? { source: input.source } : {}),
-            ...(input.license !== undefined ? { license: input.license } : {}),
-            ...(input.attribution !== undefined ? { attribution: input.attribution } : {}),
-            ...(input.ownerType !== undefined ? { ownerType: input.ownerType } : {}),
-            ...(input.ownerId !== undefined ? { ownerId: input.ownerId } : {}),
-            ...(input.isActive !== undefined ? { isActive: input.isActive } : {}),
+            ...(fields.type !== undefined ? { type: fields.type } : {}),
+            ...(fields.url !== undefined ? { url: fields.url } : {}),
+            ...(fields.title !== undefined ? { title: fields.title } : {}),
+            ...(fields.description !== undefined ? { description: fields.description } : {}),
+            ...(fields.altText !== undefined ? { altText: fields.altText } : {}),
+            ...(fields.source !== undefined ? { source: fields.source } : {}),
+            ...(fields.license !== undefined ? { license: fields.license } : {}),
+            ...(fields.attribution !== undefined ? { attribution: fields.attribution } : {}),
+            ...(fields.ownerType !== undefined ? { ownerType: fields.ownerType } : {}),
+            ...(fields.ownerId !== undefined ? { ownerId: fields.ownerId } : {}),
+            ...(fields.isActive !== undefined ? { isActive: fields.isActive } : {}),
           },
           select: mediaSelect,
         });
-        return toMediaDto(media);
+        await syncTranslations(prisma, 'mediaAsset', id, translations);
+        const fresh = await prisma.mediaAsset.findUniqueOrThrow({
+          where: { id },
+          select: mediaSelect,
+        });
+        return toMediaAdminDto(fresh);
       } catch (error) {
         if (isUniqueViolation(error)) {
           return sendError(reply, 409, 'Conflict', 'A media asset with this URL already exists');

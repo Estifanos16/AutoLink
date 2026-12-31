@@ -1,7 +1,8 @@
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { ContentLanguageToggle } from '../../../src/components/language';
 import {
   Card,
   ErrorView,
@@ -12,6 +13,7 @@ import {
 import { FavoriteButton } from '../../../src/components/FavoriteButton';
 import { getGuide } from '../../../src/features/guides/api';
 import { useAuth } from '../../../src/lib/auth';
+import { useI18n, type LanguageCode } from '../../../src/lib/i18n';
 import { recordView } from '../../../src/lib/recentlyViewed';
 import { useFetch } from '../../../src/lib/useFetch';
 import {
@@ -25,8 +27,17 @@ export default function GuideDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t, language: systemLang } = useI18n();
   const styles = useThemedStyles(makeStyles);
-  const { state, reload } = useFetch<Guide>(() => getGuide(id), [id]);
+  // Per-content language override keyed to this guide; defaults to the
+  // system preference and resets when another guide is opened.
+  const [override, setOverride] = useState<{ id: string; lang: LanguageCode } | null>(null);
+  const contentLang = override?.id === id ? override.lang : systemLang;
+  const setContentLang = (lang: LanguageCode) => setOverride({ id, lang });
+  const { state, reload } = useFetch<Guide>(() => getGuide(id, contentLang), [
+    id,
+    contentLang,
+  ]);
 
   useEffect(() => {
     if (state.status === 'success' && user?.id) {
@@ -44,18 +55,25 @@ export default function GuideDetailScreen() {
     <>
       <Stack.Screen
         options={{
-          title: state.status === 'success' ? state.data.title : 'Guide',
+          title:
+            state.status === 'success' ? state.data.title : t('guides.fallbackTitle'),
            }}
       />
       <Screen>
         {state.status === 'loading' ? (
-          <LoadingView label="Loading guide…" />
+          <LoadingView label={t('guides.loadingGuide')} />
         ) : null}
         {state.status === 'error' ? (
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
         {state.status === 'success' ? (
           <>
+            <ContentLanguageToggle
+              value={contentLang}
+              onChange={setContentLang}
+              servedLanguage={state.data.language}
+              availableLanguages={state.data.availableLanguages}
+            />
             <View style={styles.hero}>
               <View
                 style={[
@@ -79,7 +97,7 @@ export default function GuideDetailScreen() {
                 </View>
                 {state.data.publishedAt ? (
                   <Text style={styles.date}>
-                    {formatDate(state.data.publishedAt)}
+                    {formatDate(state.data.publishedAt, systemLang)}
                   </Text>
                 ) : null}
                 <View style={styles.metaSpacer} />

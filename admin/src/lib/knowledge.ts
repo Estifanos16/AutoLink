@@ -46,12 +46,33 @@ export interface Configuration {
   generation: { id: string; name: string } | null;
 }
 
+/** Selectable category option: `value` is the canonical English filter key. */
+export interface CategoryOption {
+  value: string;
+  label: string;
+  /** Language the label was resolved from (may differ from the UI language). */
+  language: string;
+}
+
+/** Admin management view of one category and its stored translations. */
+export interface ManagedCategory {
+  category: string;
+  usageCount: number;
+  inUse: boolean;
+  managed: boolean;
+  translations: { language: string; name: string }[];
+}
+
+export type CategoryScope = 'system' | 'guide';
+
 export interface SystemEntry {
   id: string;
   name: string;
   slug: string;
   description: string | null;
   category: string | null;
+  /** Canonical English category value (same as `category` on admin DTOs). */
+  categoryKey?: string | null;
   isActive: boolean;
   componentCount: number;
 }

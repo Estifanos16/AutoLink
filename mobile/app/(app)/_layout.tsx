@@ -1,5 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useI18n } from '../../src/lib/i18n';
 import { useTheme } from '../../src/lib/theme';
 
 const ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: keyof typeof Ionicons.glyphMap }> = {
@@ -12,6 +13,7 @@ const ICONS: Record<string, { active: keyof typeof Ionicons.glyphMap; inactive: 
 
 export default function AppLayout() {
   const { colors } = useTheme();
+  const { t } = useI18n();
   return (
     <Tabs
       screenOptions={({ route }) => {
@@ -38,13 +40,13 @@ export default function AppLayout() {
         };
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Home' }} />
-      <Tabs.Screen name="vehicles" options={{ title: 'Garage' }} />
-      <Tabs.Screen name="systems" options={{ title: 'Systems' }} />
-      <Tabs.Screen name="guides" options={{ title: 'Guides' }} />
+      <Tabs.Screen name="index" options={{ title: t('tabs.home') }} />
+      <Tabs.Screen name="vehicles" options={{ title: t('tabs.garage') }} />
+      <Tabs.Screen name="systems" options={{ title: t('tabs.systems') }} />
+      <Tabs.Screen name="guides" options={{ title: t('tabs.guides') }} />
       <Tabs.Screen name="assistance" options={{ href: null }} />
       <Tabs.Screen name="notifications" options={{ href: null }} />
-      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
+      <Tabs.Screen name="profile" options={{ title: t('tabs.profile') }} />
     </Tabs>
   );
 }

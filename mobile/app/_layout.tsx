@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from '../src/lib/auth';
+import { LanguageProvider, useI18n } from '../src/lib/i18n';
 import { ThemeProvider, useTheme } from '../src/lib/theme';
 import { Button } from '../src/components/ui';
 
@@ -30,21 +31,21 @@ function SessionErrorScreen({
   onSignOut: () => void;
 }) {
   const { colors } = useTheme();
+  const { t } = useI18n();
   return (
     <View style={[styles.center, { backgroundColor: colors.background }]}>
       <Text style={[styles.errorTitle, { color: colors.text }]}>
-        Can&apos;t reach AutoLink
+        {t('session.cantReach')}
       </Text>
       <Text style={[styles.errorBody, { color: colors.muted }]}>
-        Check your internet connection and try again. Your session is saved on
-        this device.
+        {t('session.cantReachBody')}
       </Text>
       <View style={styles.retryButton}>
-        <Button title="Retry" onPress={onRetry} />
+        <Button title={t('session.retry')} onPress={onRetry} />
       </View>
       <Pressable onPress={onSignOut} hitSlop={8}>
         <Text style={[styles.signOut, { color: colors.primary }]}>
-          Sign out instead
+          {t('session.signOutInstead')}
         </Text>
       </Pressable>
     </View>
@@ -104,7 +105,9 @@ export default function RootLayout() {
       <ThemeProvider>
         <ThemedStatusBar />
         <AuthProvider>
-          <NavigationGuard />
+          <LanguageProvider>
+            <NavigationGuard />
+          </LanguageProvider>
         </AuthProvider>
       </ThemeProvider>
     </SafeAreaProvider>

@@ -1,6 +1,22 @@
+import en from './i18n/en';
+
 export interface FieldErrors {
   [field: string]: string | undefined;
 }
+
+export type TranslateFn = (path: string) => string;
+
+function lookup(dict: unknown, path: string): string | undefined {
+  let node = dict;
+  for (const part of path.split('.')) {
+    if (typeof node !== 'object' || node === null) return undefined;
+    node = (node as Record<string, unknown>)[part];
+  }
+  return typeof node === 'string' ? node : undefined;
+}
+
+/** Default translator: resolves keys against the English dictionary. */
+const defaultT: TranslateFn = (path) => lookup(en, path) ?? path;
 
 export interface RegisterFormValues {
   name: string;
@@ -16,44 +32,47 @@ const PHONE_RE = /^\+?[0-9]{7,15}$/;
 
 const cleanPhone = (v: string) => v.replace(/[\s\-()]/g, '');
 
-export function validateRegister(values: RegisterFormValues): FieldErrors {
+export function validateRegister(
+  values: RegisterFormValues,
+  t: TranslateFn = defaultT,
+): FieldErrors {
   const errors: FieldErrors = {};
   const name = values.name.trim();
   const email = values.email.trim();
   const phone = cleanPhone(values.phone.trim());
 
   if (!name) {
-    errors.name = 'Name is required';
+    errors.name = t('validation.nameRequired');
   } else if (name.length > 120) {
-    errors.name = 'Name must be 120 characters or fewer';
+    errors.name = t('validation.nameTooLong');
   }
 
   if (!email && !phone) {
-    errors.contact = 'Provide an email address or phone number';
+    errors.contact = t('validation.contactRequired');
   }
   if (email && !EMAIL_RE.test(email)) {
-    errors.email = 'Enter a valid email address';
+    errors.email = t('validation.emailInvalid');
   }
   if (phone && !PHONE_RE.test(phone)) {
-    errors.phone = 'Phone must be 7-15 digits, optionally starting with +';
+    errors.phone = t('validation.phoneInvalid');
   }
 
   if (!values.password) {
-    errors.password = 'Password is required';
+    errors.password = t('validation.passwordRequired');
   } else if (values.password.length < 8) {
-    errors.password = 'Password must be at least 8 characters';
+    errors.password = t('validation.passwordTooShort');
   } else if (values.password.length > 128) {
-    errors.password = 'Password must be 128 characters or fewer';
+    errors.password = t('validation.passwordTooLong');
   }
 
   if (!values.confirmPassword) {
-    errors.confirmPassword = 'Please confirm your password';
+    errors.confirmPassword = t('validation.confirmRequired');
   } else if (values.confirmPassword !== values.password) {
-    errors.confirmPassword = 'Passwords do not match';
+    errors.confirmPassword = t('validation.passwordsDontMatch');
   }
 
   if (!values.vehicleModelId) {
-    errors.vehicle = 'Please select your vehicle';
+    errors.vehicle = t('validation.vehicleRequired');
   }
 
   return errors;
@@ -67,25 +86,26 @@ export interface ChangePasswordValues {
 
 export function validateChangePassword(
   values: ChangePasswordValues,
+  t: TranslateFn = defaultT,
 ): FieldErrors {
   const errors: FieldErrors = {};
 
   if (!values.currentPassword) {
-    errors.currentPassword = 'Current password is required';
+    errors.currentPassword = t('validation.currentPasswordRequired');
   }
 
   if (!values.newPassword) {
-    errors.newPassword = 'New password is required';
+    errors.newPassword = t('validation.newPasswordRequired');
   } else if (values.newPassword.length < 8) {
-    errors.newPassword = 'Password must be at least 8 characters';
+    errors.newPassword = t('validation.passwordTooShort');
   } else if (values.newPassword.length > 128) {
-    errors.newPassword = 'Password must be 128 characters or fewer';
+    errors.newPassword = t('validation.passwordTooLong');
   }
 
   if (!values.confirmPassword) {
-    errors.confirmPassword = 'Please confirm your new password';
+    errors.confirmPassword = t('validation.confirmNewRequired');
   } else if (values.confirmPassword !== values.newPassword) {
-    errors.confirmPassword = 'Passwords do not match';
+    errors.confirmPassword = t('validation.passwordsDontMatch');
   }
 
   return errors;
@@ -97,49 +117,56 @@ export interface ProfileFormValues {
   phone: string;
 }
 
-export function validateProfile(values: ProfileFormValues): FieldErrors {
+export function validateProfile(
+  values: ProfileFormValues,
+  t: TranslateFn = defaultT,
+): FieldErrors {
   const errors: FieldErrors = {};
   const name = values.name.trim();
   const email = values.email.trim();
   const phone = cleanPhone(values.phone.trim());
 
   if (!name) {
-    errors.name = 'Name is required';
+    errors.name = t('validation.nameRequired');
   } else if (name.length > 120) {
-    errors.name = 'Name must be 120 characters or fewer';
+    errors.name = t('validation.nameTooLong');
   }
   if (email && !EMAIL_RE.test(email)) {
-    errors.email = 'Enter a valid email address';
+    errors.email = t('validation.emailInvalid');
   }
   if (phone && !PHONE_RE.test(phone)) {
-    errors.phone = 'Phone must be 7-15 digits, optionally starting with +';
+    errors.phone = t('validation.phoneInvalid');
   }
   return errors;
 }
 
 export function validateAssistanceDescription(
   description: string,
+  t: TranslateFn = defaultT,
 ): FieldErrors {
   const errors: FieldErrors = {};
   const trimmed = description.trim();
   if (trimmed.length < 10) {
-    errors.description = 'Describe the issue in at least 10 characters';
+    errors.description = t('validation.descriptionTooShort');
   } else if (trimmed.length > 2000) {
-    errors.description = 'Description must be 2000 characters or fewer';
+    errors.description = t('validation.descriptionTooLong');
   }
   return errors;
 }
 
-export function validateLogin(values: {
-  identifier: string;
-  password: string;
-}): FieldErrors {
+export function validateLogin(
+  values: {
+    identifier: string;
+    password: string;
+  },
+  t: TranslateFn = defaultT,
+): FieldErrors {
   const errors: FieldErrors = {};
   if (!values.identifier.trim()) {
-    errors.identifier = 'Email or phone is required';
+    errors.identifier = t('validation.identifierRequired');
   }
   if (!values.password) {
-    errors.password = 'Password is required';
+    errors.password = t('validation.passwordRequired');
   }
   return errors;
 }

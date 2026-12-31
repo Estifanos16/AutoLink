@@ -13,6 +13,7 @@ export interface User {
   phone: string | null;
   role: UserRole;
   vehicle: VehicleSummary | null;
+  preferredLanguage?: 'en' | 'am';
   createdAt: string;
 }
 
@@ -106,19 +107,37 @@ export interface VehicleConfiguration {
   updatedAt: string;
 }
 
-export interface VehicleSystem {
+export interface LocalizedMeta {
+  /** Language the API actually served (falls back to 'en'). */
+  language?: 'en' | 'am';
+  /** Languages with stored translations for this item. */
+  availableLanguages?: ('en' | 'am')[];
+}
+
+/** Selectable category option: `value` is the canonical English filter key. */
+export interface CategoryOption {
+  value: string;
+  label: string;
+  /** Language the label was resolved from (may differ from the UI language). */
+  language?: 'en' | 'am';
+}
+
+export interface VehicleSystem extends LocalizedMeta {
   id: string;
   name: string;
   slug: string;
   description: string | null;
+  /** Category display label in the resolved language. */
   category: string | null;
+  /** Canonical English category value used for filtering. */
+  categoryKey?: string | null;
   isActive: boolean;
   componentCount: number;
   createdAt: string;
   updatedAt: string;
 }
 
-export interface SystemComponent {
+export interface SystemComponent extends LocalizedMeta {
   id: string;
   systemId: string;
   name: string;
@@ -137,7 +156,7 @@ export interface SystemDetail extends VehicleSystem {
   components: SystemComponent[];
 }
 
-export interface MaintenanceProcedure {
+export interface MaintenanceProcedure extends LocalizedMeta {
   id: string;
   title: string;
   summary: string | null;
@@ -157,7 +176,7 @@ export interface MaintenanceProcedure {
   updatedAt: string;
 }
 
-export interface VehicleProblem {
+export interface VehicleProblem extends LocalizedMeta {
   id: string;
   title: string;
   summary: string | null;
@@ -179,7 +198,7 @@ export interface VehicleProblem {
   updatedAt: string;
 }
 
-export interface MediaAsset {
+export interface MediaAsset extends LocalizedMeta {
   id: string;
   type: 'IMAGE' | 'DIAGRAM' | 'VIDEO' | 'AUDIO' | 'DOCUMENT';
   url: string;
@@ -196,12 +215,15 @@ export interface MediaAsset {
   updatedAt: string;
 }
 
-export interface GuideVehicleLink {
+export interface GuideVehicleLink extends LocalizedMeta {
   id: string;
   title: string;
   slug: string;
   summary: string | null;
+  /** Category display label in the resolved language. */
   category: string;
+  /** Canonical English category value. */
+  categoryKey?: string;
   publishedAt: string | null;
 }
 
@@ -224,13 +246,16 @@ export interface ModelOverview {
   media: MediaAsset[];
 }
 
-export interface Guide {
+export interface Guide extends LocalizedMeta {
   id: string;
   title: string;
   slug: string;
   summary: string | null;
   content: string;
+  /** Category display label in the resolved language. */
   category: string;
+  /** Canonical English category value. */
+  categoryKey?: string;
   isPublished: boolean;
   publishedAt: string | null;
   authorId: string | null;

@@ -1,0 +1,7 @@
+{
+  "name": "prisma",
+  "private": true,
+  "dependencies": {
+    "prisma": "6.19.0"
+  }
+}

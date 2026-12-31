@@ -54,7 +54,10 @@ describe('systems api', () => {
       .mockResolvedValueOnce({
         ok: true,
         status: 200,
-        json: () => Promise.resolve({ data: ['Powertrain'] }),
+        json: () =>
+          Promise.resolve({
+            data: [{ value: 'Powertrain', label: 'ኃይል', language: 'am' }],
+          }),
       } as Response)
       .mockResolvedValueOnce({
         ok: true,
@@ -68,13 +71,13 @@ describe('systems api', () => {
       } as Response);
     globalThis.fetch = fetchMock;
 
-    await listSystemCategories();
+    await listSystemCategories('am');
     await getSystem('s1');
     await listSystemProcedures('s1');
     await listSystemProblems('s1');
 
     const urls = fetchMock.mock.calls.map((c) => c[0] as string);
-    expect(urls[0]).toBe(`${getApiV1()}/knowledge/systems/categories`);
+    expect(urls[0]).toBe(`${getApiV1()}/knowledge/systems/categories?lang=am`);
     expect(urls[1]).toBe(`${getApiV1()}/knowledge/systems/s1`);
     expect(urls[2]).toBe(`${getApiV1()}/knowledge/procedures?systemId=s1&pageSize=10`);
     expect(urls[3]).toBe(`${getApiV1()}/knowledge/problems?systemId=s1&pageSize=10`);

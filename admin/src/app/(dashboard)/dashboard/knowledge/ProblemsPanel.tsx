@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
+import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import type { Paged, Problem, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
 
@@ -12,11 +14,18 @@ interface ModelOption {
 }
 
 const SEVERITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] as const;
+const SEVERITY_KEYS: Record<string, string> = {
+  LOW: 'knowledge.problems.sevLow',
+  MEDIUM: 'knowledge.problems.sevMedium',
+  HIGH: 'knowledge.problems.sevHigh',
+  CRITICAL: 'knowledge.problems.sevCritical',
+};
 const list = (v: string) =>
   v.split(';').map((s) => s.trim()).filter(Boolean);
 
 export default function ProblemsPanel() {
   const api = useApi();
+  const { t } = useI18n();
   const [problems, setProblems] = useState<Problem[]>([]);
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -24,6 +33,7 @@ export default function ProblemsPanel() {
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [statusFilter, setStatusFilter] = useState('');
+  const [formLang, setFormLang] = useState<ContentLang>('en');
 
   const [title, setTitle] = useState('');
   const [summary, setSummary] = useState('');
@@ -36,6 +46,14 @@ export default function ProblemsPanel() {
   const [systemId, setSystemId] = useState('');
   const [source, setSource] = useState('');
   const [selectedModels, setSelectedModels] = useState<string[]>([]);
+
+  const [amTitle, setAmTitle] = useState('');
+  const [amSummary, setAmSummary] = useState('');
+  const [amSymptoms, setAmSymptoms] = useState('');
+  const [amCauses, setAmCauses] = useState('');
+  const [amSteps, setAmSteps] = useState('');
+  const [amRepair, setAmRepair] = useState('');
+  const [amWarnings, setAmWarnings] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -54,13 +72,13 @@ export default function ProblemsPanel() {
       setSystems(s.data);
       setModels(m.data);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load problems');
+      setError(e instanceof Error ? e.message : t('knowledge.problems.failedLoad'));
     }
-  }, [api, statusFilter]);
+  }, [api, statusFilter, t]);
 
   useEffect(() => {
-    const t = setTimeout(() => void load(), 200);
-    return () => clearTimeout(t);
+    const timer = setTimeout(() => void load(), 200);
+    return () => clearTimeout(timer);
   }, [load, reloadKey]);
 
   async function run(action: () => Promise<unknown>, okMessage: string) {
@@ -71,7 +89,7 @@ export default function ProblemsPanel() {
       setNotice(okMessage);
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
@@ -84,10 +102,44 @@ export default function ProblemsPanel() {
     };
     return sev ? (
       <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${colors[sev] ?? colors.LOW}`}>
-        {sev}
+        {SEVERITY_KEYS[sev] ? t(SEVERITY_KEYS[sev]) : sev}
       </span>
     ) : null;
   };
+
+  const amList = (v: string) => {
+    const items = list(v);
+    return items.length ? items : undefined;
+  };
+
+  const translations =
+    amTitle.trim() || amSummary.trim() || amSymptoms.trim() || amCauses.trim() ||
+    amSteps.trim() || amRepair.trim() || amWarnings.trim()
+      ? {
+          am: {
+            ...(amTitle.trim() ? { title: amTitle.trim() } : {}),
+            ...(amSummary.trim() ? { summary: amSummary.trim() } : {}),
+            ...(amSymptoms.trim() ? { symptoms: amSymptoms.trim() } : {}),
+            ...(amList(amCauses) ? { possibleCauses: amList(amCauses) } : {}),
+            ...(amList(amSteps) ? { diagnosticSteps: amList(amSteps) } : {}),
+            ...(amRepair.trim() ? { repairGuidance: amRepair.trim() } : {}),
+            ...(amList(amWarnings) ? { safetyWarnings: amList(amWarnings) } : {}),
+          },
+        }
+      : undefined;
+
+  const amField = (label: string, value: string, set: (v: string) => void, rows = 2) => (
+    <textarea value={value} onChange={(e) => set(e.target.value)} placeholder={`${t('knowledge.langTabs.amharic')} — ${label}`} rows={rows} className={`${inputCls} w-full`} dir="auto" />
+  );
+
+  const severitySelect = (
+    <select value={severity} onChange={(e) => setSeverity(e.target.value)} className={inputCls}>
+      <option value="">{t('knowledge.problems.severity')}</option>
+      {SEVERITIES.map((s) => (
+        <option key={s} value={s}>{SEVERITY_KEYS[s] ? t(SEVERITY_KEYS[s]) : s}</option>
+      ))}
+    </select>
+  );
 
   return (
     <section>
@@ -111,9 +163,10 @@ export default function ProblemsPanel() {
                   systemId: systemId || undefined,
                   source: source || undefined,
                   vehicleModelIds: selectedModels.length ? selectedModels : undefined,
+                  ...(translations ? { translations } : {}),
                 },
               }),
-            'Problem created (unpublished)',
+            t('knowledge.problems.problemCreated'),
           ).then(() => {
             setTitle('');
             setSummary('');
@@ -125,32 +178,53 @@ export default function ProblemsPanel() {
             setSeverity('');
             setSource('');
             setSelectedModels([]);
+            setAmTitle('');
+            setAmSummary('');
+            setAmSymptoms('');
+            setAmCauses('');
+            setAmSteps('');
+            setAmRepair('');
+            setAmWarnings('');
           });
         }}
       >
-        <div className="grid gap-3 md:grid-cols-3">
-          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" required className={inputCls} />
-          <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls}>
-            <option value="">No system</option>
-            {systems.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
-            ))}
-          </select>
-          <select value={severity} onChange={(e) => setSeverity(e.target.value)} className={inputCls}>
-            <option value="">Severity</option>
-            {SEVERITIES.map((s) => (
-              <option key={s} value={s}>{s}</option>
-            ))}
-          </select>
+        <div className="flex items-center justify-between">
+          <LangTabs value={formLang} onChange={setFormLang} />
         </div>
-        <input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder="Summary (optional)" className={`${inputCls} w-full`} />
-        <textarea value={symptoms} onChange={(e) => setSymptoms(e.target.value)} placeholder="Symptoms" rows={2} className={`${inputCls} w-full`} />
-        <input value={causes} onChange={(e) => setCauses(e.target.value)} placeholder="Possible causes (semicolon-separated)" className={`${inputCls} w-full`} />
-        <textarea value={steps} onChange={(e) => setSteps(e.target.value)} placeholder="Diagnostic steps (semicolon-separated)" rows={2} className={`${inputCls} w-full`} />
-        <textarea value={repair} onChange={(e) => setRepair(e.target.value)} placeholder="Repair guidance" rows={2} className={`${inputCls} w-full`} />
-        <input value={warnings} onChange={(e) => setWarnings(e.target.value)} placeholder="Safety warnings (semicolon-separated)" className={`${inputCls} w-full`} />
-        <div className="grid gap-3 md:grid-cols-2">
-          <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Source" className={inputCls} />
+
+        {formLang === 'en' ? (
+          <>
+            <div className="grid gap-3 md:grid-cols-2">
+              <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('common.title')} required className={inputCls} />
+              <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls}>
+                <option value="">{t('knowledge.procedures.noSystem')}</option>
+                {systems.map((s) => (
+                  <option key={s.id} value={s.id}>{s.name}</option>
+                ))}
+              </select>
+            </div>
+            <input value={summary} onChange={(e) => setSummary(e.target.value)} placeholder={t('knowledge.procedures.summaryOptional')} className={`${inputCls} w-full`} />
+            <textarea value={symptoms} onChange={(e) => setSymptoms(e.target.value)} placeholder={t('knowledge.problems.symptoms')} rows={2} className={`${inputCls} w-full`} />
+            <input value={causes} onChange={(e) => setCauses(e.target.value)} placeholder={t('knowledge.problems.possibleCauses')} className={`${inputCls} w-full`} />
+            <textarea value={steps} onChange={(e) => setSteps(e.target.value)} placeholder={t('knowledge.problems.diagnosticSteps')} rows={2} className={`${inputCls} w-full`} />
+            <textarea value={repair} onChange={(e) => setRepair(e.target.value)} placeholder={t('knowledge.problems.repairGuidance')} rows={2} className={`${inputCls} w-full`} />
+            <input value={warnings} onChange={(e) => setWarnings(e.target.value)} placeholder={t('knowledge.problems.safetyWarnings')} className={`${inputCls} w-full`} />
+          </>
+        ) : (
+          <>
+            {amField(t('common.title'), amTitle, setAmTitle)}
+            {amField(t('knowledge.procedures.summaryOptional'), amSummary, setAmSummary)}
+            {amField(t('knowledge.problems.symptoms'), amSymptoms, setAmSymptoms)}
+            {amField(t('knowledge.problems.possibleCauses'), amCauses, setAmCauses)}
+            {amField(t('knowledge.problems.diagnosticSteps'), amSteps, setAmSteps)}
+            {amField(t('knowledge.problems.repairGuidance'), amRepair, setAmRepair)}
+            {amField(t('knowledge.problems.safetyWarnings'), amWarnings, setAmWarnings)}
+          </>
+        )}
+
+        <div className="grid gap-3 md:grid-cols-3">
+          {severitySelect}
+          <input value={source} onChange={(e) => setSource(e.target.value)} placeholder={t('common.source')} className={inputCls} />
           <select
             multiple
             value={selectedModels}
@@ -166,14 +240,14 @@ export default function ProblemsPanel() {
             ))}
           </select>
         </div>
-        <button className={btnCls}>Create problem</button>
+        <button className={btnCls}>{t('knowledge.problems.createProblem')}</button>
       </form>
 
       <div className="mt-4 flex gap-2">
         <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={inputCls}>
-          <option value="">All statuses</option>
-          <option value="true">Published</option>
-          <option value="false">Draft</option>
+          <option value="">{t('common.allStatuses')}</option>
+          <option value="true">{t('common.published')}</option>
+          <option value="false">{t('common.draft')}</option>
         </select>
       </div>
 
@@ -190,40 +264,40 @@ export default function ProblemsPanel() {
               </div>
               <div className="flex items-center gap-2">
                 <span className={badgeCls(p.isPublished, 'published')}>
-                  {p.isPublished ? 'Published' : 'Draft'}
+                  {p.isPublished ? t('common.published') : t('common.draft')}
                 </span>
                 <button
                   onClick={() =>
                     void run(
                       () => api(`admin/knowledge/problems/${p.id}`, { method: 'PATCH', body: { isPublished: !p.isPublished } }),
-                      p.isPublished ? 'Problem unpublished' : 'Problem published',
+                      p.isPublished ? t('knowledge.problems.problemUnpublished') : t('knowledge.problems.problemPublished'),
                     )
                   }
                   className={btnGhostCls}
                 >
-                  {p.isPublished ? 'Unpublish' : 'Publish'}
+                  {p.isPublished ? t('common.unpublish') : t('common.publish')}
                 </button>
                 <button
                   onClick={() => {
-                    if (window.confirm(`Delete problem "${p.title}"?`)) {
-                      void run(() => api(`admin/knowledge/problems/${p.id}`, { method: 'DELETE' }), 'Problem deleted');
+                    if (window.confirm(t('knowledge.problems.deleteProblemConfirm', { title: p.title }))) {
+                      void run(() => api(`admin/knowledge/problems/${p.id}`, { method: 'DELETE' }), t('knowledge.problems.problemDeleted'));
                     }
                   }}
                   className="rounded-lg border border-red-200 px-3 py-1 text-xs font-medium text-red-600 hover:bg-red-50"
                 >
-                  Delete
+                  {t('common.delete')}
                 </button>
               </div>
             </div>
             <p className="mt-1 text-xs text-slate-500">
-              {p.system?.name ?? 'No system'}
+              {p.system?.name ?? t('knowledge.procedures.noSystem')}
               {p.vehicles.length ? ` · ${p.vehicles.map((v) => `${v.brand.name} ${v.name}`).join(', ')}` : ''}
-              {p.possibleCauses.length ? ` · ${p.possibleCauses.length} causes` : ''}
+              {p.possibleCauses.length ? ` · ${t('knowledge.problems.causesCount', { count: p.possibleCauses.length })}` : ''}
             </p>
           </div>
         ))}
         {problems.length === 0 && (
-          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">No problems yet.</p>
+          <p className="card p-6 text-center text-sm text-slate-500 shadow-sm">{t('knowledge.problems.noProblems')}</p>
         )}
       </div>
     </section>

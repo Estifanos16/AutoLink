@@ -14,6 +14,7 @@ import {
   useThemedStyles,
   type ThemeColors,
 } from '../lib/theme';
+import { useI18n } from '../lib/i18n';
 
 export const RADIUS = { sm: 10, md: 14, lg: 20, pill: 999 } as const;
 export { COLORS } from '../lib/theme';
@@ -82,6 +83,7 @@ interface InputProps extends TextInputProps {
 export function Input({ label, error, style, secureTextEntry, ...props }: InputProps) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
+  const { t } = useI18n();
   const [hidden, setHidden] = useState(true);
   const isSecret = secureTextEntry === true;
   return (
@@ -104,7 +106,9 @@ export function Input({ label, error, style, secureTextEntry, ...props }: InputP
             onPress={() => setHidden((v) => !v)}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel={hidden ? 'Show password' : 'Hide password'}
+            accessibilityLabel={
+              hidden ? t('common.showPassword') : t('common.hidePassword')
+            }
             style={styles.eye}
           >
             <Ionicons

@@ -3,6 +3,7 @@ import { Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../lib/auth';
 import { isFavorite, toggleFavorite, type FavoriteGuide } from '../lib/favorites';
+import { useI18n } from '../lib/i18n';
 import { useTheme } from '../lib/theme';
 
 /**
@@ -12,6 +13,7 @@ import { useTheme } from '../lib/theme';
 export function FavoriteButton({ guide }: { guide: FavoriteGuide }) {
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t } = useI18n();
   const userId = user?.id ?? null;
   const [active, setActive] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -50,7 +52,7 @@ export function FavoriteButton({ guide }: { guide: FavoriteGuide }) {
       disabled={busy}
       hitSlop={10}
       accessibilityRole="button"
-      accessibilityLabel={active ? 'Remove from favorites' : 'Add to favorites'}
+      accessibilityLabel={active ? t('guides.removeFavoriteGeneric') : t('guides.addFavorite')}
       accessibilityState={{ selected: active }}
       style={({ pressed }) => ({ opacity: pressed ? 0.6 : 1 })}
     >

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
 
 interface Brand {
   id: string;
@@ -25,6 +26,7 @@ interface Paged<T> {
 
 export default function VehiclesPage() {
   const api = useApi();
+  const { t } = useI18n();
   const [tab, setTab] = useState<'brands' | 'models'>('brands');
   const [brands, setBrands] = useState<Brand[]>([]);
   const [models, setModels] = useState<Model[]>([]);
@@ -52,12 +54,12 @@ export default function VehiclesPage() {
       })
       .catch((e) => {
         if (!cancelled)
-          setError(e instanceof Error ? e.message : 'Failed to load');
+          setError(e instanceof Error ? e.message : t('common.failedToLoad'));
       });
     return () => {
       cancelled = true;
     };
-  }, [api, reloadKey]);
+  }, [api, reloadKey, t]);
 
   async function run(action: () => Promise<unknown>, okMessage: string) {
     setError(null);
@@ -67,24 +69,24 @@ export default function VehiclesPage() {
       setNotice(okMessage);
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
   return (
     <div>
-      <p className="text-sm text-slate-500">Manage vehicle brands and models.</p>
+      <p className="text-sm text-slate-500">{t('vehicles.subtitle')}</p>
 
       <div className="mt-4 flex gap-2">
-        {(['brands', 'models'] as const).map((t) => (
+        {(['brands', 'models'] as const).map((tabId) => (
           <button
-            key={t}
-            onClick={() => setTab(t)}
+            key={tabId}
+            onClick={() => setTab(tabId)}
             className={`rounded-lg px-4 py-2 text-sm font-medium ${
-              tab === t ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
+              tab === tabId ? 'bg-brand-500 text-ink' : 'bg-surface text-slate-700 shadow-sm'
             }`}
           >
-            {t === 'brands' ? 'Brands' : 'Models'}
+            {tabId === 'brands' ? t('vehicles.brands') : t('vehicles.models')}
           </button>
         ))}
       </div>
@@ -100,14 +102,14 @@ export default function VehiclesPage() {
               e.preventDefault();
               void run(
                 () => api('admin/brands', { method: 'POST', body: { name: brandName } }),
-                'Brand created',
+                t('vehicles.brandCreated'),
               ).then(() => setBrandName(''));
             }}
           >
             <input
               value={brandName}
               onChange={(e) => setBrandName(e.target.value)}
-              placeholder="New brand name"
+              placeholder={t('vehicles.newBrandName')}
               required
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-64"
             />
@@ -120,8 +122,8 @@ export default function VehiclesPage() {
             <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{t('common.name')}</th>
+                  <th className="px-4 py-3">{t('common.status')}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -135,7 +137,7 @@ export default function VehiclesPage() {
                           b.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {b.isActive ? 'Active' : 'Inactive'}
+                        {b.isActive ? t('common.active') : t('common.inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -147,12 +149,12 @@ export default function VehiclesPage() {
                                 method: 'PATCH',
                                 body: { isActive: !b.isActive },
                               }),
-                            `Brand ${b.isActive ? 'deactivated' : 'activated'}`,
+                            b.isActive ? t('vehicles.brandDeactivated') : t('vehicles.brandActivated'),
                           )
                         }
                         className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        {b.isActive ? 'Deactivate' : 'Activate'}
+                        {b.isActive ? t('common.deactivate') : t('common.activate')}
                       </button>
                     </td>
                   </tr>
@@ -160,7 +162,7 @@ export default function VehiclesPage() {
                 {brands.length === 0 && (
                   <tr>
                     <td colSpan={3} className="px-4 py-6 text-center text-slate-500">
-                      No brands yet.
+                      {t('vehicles.noBrands')}
                     </td>
                   </tr>
                 )}
@@ -182,7 +184,7 @@ export default function VehiclesPage() {
                     method: 'POST',
                     body: { name: modelName, brandId: modelBrandId },
                   }),
-                'Model created',
+                t('vehicles.modelCreated'),
               ).then(() => setModelName(''));
             }}
           >
@@ -201,7 +203,7 @@ export default function VehiclesPage() {
             <input
               value={modelName}
               onChange={(e) => setModelName(e.target.value)}
-              placeholder="New model name"
+              placeholder={t('vehicles.newModelName')}
               required
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:w-56"
             />
@@ -214,9 +216,9 @@ export default function VehiclesPage() {
             <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
               <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
                 <tr>
-                  <th className="px-4 py-3">Model</th>
-                  <th className="px-4 py-3">Brand</th>
-                  <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3">{t('vehicles.model')}</th>
+                  <th className="px-4 py-3">{t('vehicles.brand')}</th>
+                  <th className="px-4 py-3">{t('common.status')}</th>
                   <th className="px-4 py-3" />
                 </tr>
               </thead>
@@ -231,7 +233,7 @@ export default function VehiclesPage() {
                           m.isActive ? 'bg-green-100 text-green-700' : 'bg-slate-200 text-slate-600'
                         }`}
                       >
-                        {m.isActive ? 'Active' : 'Inactive'}
+                        {m.isActive ? t('common.active') : t('common.inactive')}
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
@@ -243,12 +245,12 @@ export default function VehiclesPage() {
                                 method: 'PATCH',
                                 body: { isActive: !m.isActive },
                               }),
-                            `Model ${m.isActive ? 'deactivated' : 'activated'}`,
+                            m.isActive ? t('vehicles.modelDeactivated') : t('vehicles.modelActivated'),
                           )
                         }
                         className="rounded-lg border border-slate-300 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                       >
-                        {m.isActive ? 'Deactivate' : 'Activate'}
+                        {m.isActive ? t('common.deactivate') : t('common.activate')}
                       </button>
                     </td>
                   </tr>
@@ -256,7 +258,7 @@ export default function VehiclesPage() {
                 {models.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
-                      No models yet.
+                      {t('vehicles.noModels')}
                     </td>
                   </tr>
                 )}

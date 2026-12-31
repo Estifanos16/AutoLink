@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
 
 interface AssistanceRequest {
   id: string;
@@ -29,6 +30,7 @@ const statusStyles: Record<string, string> = {
 
 export default function AssistancePage() {
   const api = useApi();
+  const { t } = useI18n();
   const [requests, setRequests] = useState<AssistanceRequest[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -55,12 +57,12 @@ export default function AssistancePage() {
       })
       .catch((e) => {
         if (!cancelled)
-          setError(e instanceof Error ? e.message : 'Failed to load requests');
+          setError(e instanceof Error ? e.message : t('assistance.failedLoad'));
       });
     return () => {
       cancelled = true;
     };
-  }, [api, page, statusFilter, reloadKey]);
+  }, [api, page, statusFilter, reloadKey, t]);
 
   async function updateStatus(id: string, status: string) {
     setError(null);
@@ -70,10 +72,10 @@ export default function AssistancePage() {
         method: 'PATCH',
         body: { status },
       });
-      setNotice('Status updated');
+      setNotice(t('assistance.statusUpdated'));
       setReloadKey((k) => k + 1);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Update failed');
+      setError(e instanceof Error ? e.message : t('assistance.updateFailed'));
     }
   }
 
@@ -81,7 +83,7 @@ export default function AssistancePage() {
 
   return (
     <div>
-      <p className="text-sm text-slate-500">Driver assistance requests and their status.</p>
+      <p className="text-sm text-slate-500">{t('assistance.subtitle')}</p>
 
       <div className="mt-4">
         <select
@@ -92,10 +94,10 @@ export default function AssistancePage() {
           }}
           className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
         >
-          <option value="">All statuses</option>
+          <option value="">{t('common.allStatuses')}</option>
           {STATUSES.map((s) => (
             <option key={s} value={s}>
-              {s.replace('_', ' ')}
+              {t(`overview.status${s === 'IN_PROGRESS' ? 'InProgress' : s === 'OPEN' ? 'Open' : s === 'RESOLVED' ? 'Resolved' : s === 'CLOSED' ? 'Closed' : 'Cancelled'}`)}
             </option>
           ))}
         </select>
@@ -108,10 +110,10 @@ export default function AssistancePage() {
         <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">Driver</th>
-              <th className="px-4 py-3">Request</th>
-              <th className="px-4 py-3">Submitted</th>
-              <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">{t('assistance.driver')}</th>
+              <th className="px-4 py-3">{t('assistance.request')}</th>
+              <th className="px-4 py-3">{t('assistance.submitted')}</th>
+              <th className="px-4 py-3">{t('common.status')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
@@ -139,7 +141,7 @@ export default function AssistancePage() {
                   >
                     {STATUSES.map((s) => (
                       <option key={s} value={s}>
-                        {s.replace('_', ' ')}
+                        {t(`overview.status${s === 'IN_PROGRESS' ? 'InProgress' : s === 'OPEN' ? 'Open' : s === 'RESOLVED' ? 'Resolved' : s === 'CLOSED' ? 'Closed' : 'Cancelled'}`)}
                       </option>
                     ))}
                   </select>
@@ -149,7 +151,7 @@ export default function AssistancePage() {
             {requests.length === 0 && (
               <tr>
                 <td colSpan={4} className="px-4 py-6 text-center text-slate-500">
-                  No assistance requests found.
+                  {t('assistance.noRequests')}
                 </td>
               </tr>
             )}
@@ -160,7 +162,7 @@ export default function AssistancePage() {
       {totalPages > 1 && (
         <div className="mt-4 flex items-center justify-between text-sm text-slate-600">
           <span>
-            Page {page} of {totalPages} · {total} requests
+            {t('assistance.pageOf', { page, totalPages, total })}
           </span>
           <div className="space-x-2">
             <button
@@ -168,14 +170,14 @@ export default function AssistancePage() {
               onClick={() => setPage((p) => p - 1)}
               className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
             >
-              Previous
+              {t('common.previous')}
             </button>
             <button
               disabled={page >= totalPages}
               onClick={() => setPage((p) => p + 1)}
               className="rounded-lg border border-slate-300 px-3 py-1 disabled:opacity-40"
             >
-              Next
+              {t('common.next')}
             </button>
           </div>
         </div>

@@ -1,10 +1,82 @@
 import { z } from 'zod';
+import { DEFAULT_LANGUAGE, SUPPORTED_LANGUAGES, isLanguageCode } from '../lib/i18n.js';
 import { paginationQuerySchema } from './vehicles.js';
 
 const optionalText = (max: number) => z.string().trim().max(max).optional();
 const nullableText = (max: number) =>
   z.string().trim().max(max).nullable().optional();
 const optionalInt = () => z.number().int().optional();
+
+// ---------- Localization ----------
+
+/** Optional `?lang=` content-language selector for public list endpoints. */
+export const langQuerySchema = z.enum(SUPPORTED_LANGUAGES).optional();
+
+const translationText = (max: number) =>
+  z.string().trim().max(max).nullish();
+const translationTextList = z
+  .array(z.string().trim().min(1).max(500))
+  .max(50)
+  .nullish();
+
+/**
+ * Map of language code -> localized fields. Only non-default languages are
+ * allowed; English content lives in the base fields of each entity.
+ */
+export function translationsField<S extends z.ZodTypeAny>(item: S) {
+  return z
+    .record(z.string(), item)
+    .superRefine((rec, ctx) => {
+      for (const key of Object.keys(rec)) {
+        if (!isLanguageCode(key)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `Unsupported language code "${key}"`,
+          });
+        } else if (key === DEFAULT_LANGUAGE) {
+          ctx.addIssue({
+            code: 'custom',
+            message: `Language "${key}" content belongs to the base fields`,
+          });
+        }
+      }
+    });
+}
+
+const systemTranslationInput = z.object({
+  name: translationText(120),
+  description: translationText(2000),
+});
+
+const componentTranslationInput = z.object({
+  name: translationText(160),
+  description: translationText(2000),
+  purpose: translationText(2000),
+  location: translationText(200),
+});
+
+const procedureTranslationInput = z.object({
+  title: translationText(200),
+  summary: translationText(500),
+  content: translationText(20000),
+  safetyNotes: translationText(2000),
+});
+
+const problemTranslationInput = z.object({
+  title: translationText(200),
+  summary: translationText(500),
+  symptoms: translationText(4000),
+  possibleCauses: translationTextList,
+  diagnosticSteps: translationTextList,
+  repairGuidance: translationText(4000),
+  safetyWarnings: translationTextList,
+});
+
+const mediaTranslationInput = z.object({
+  title: translationText(200),
+  description: translationText(2000),
+  altText: translationText(300),
+});
 
 // ---------- Vehicle generations ----------
 
@@ -84,6 +156,7 @@ export const systemCreateSchema = z.object({
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Slug must be lowercase kebab-case'),
   description: optionalText(2000),
   category: optionalText(60),
+  translations: translationsField(systemTranslationInput).optional(),
 });
 
 export const systemUpdateSchema = systemCreateSchema
@@ -100,6 +173,7 @@ export const systemListQuerySchema = paginationQuerySchema.extend({
     .optional(),
   category: optionalText(60),
   search: z.string().trim().min(1).max(100).optional(),
+  lang: langQuerySchema,
 });
 
 export const systemBulkCreateSchema = z.object({
@@ -121,6 +195,7 @@ export const componentCreateSchema = z.object({
   description: optionalText(2000),
   purpose: optionalText(2000),
   location: optionalText(200),
+  translations: translationsField(componentTranslationInput).optional(),
 });
 
 export const componentUpdateSchema = componentCreateSchema
@@ -141,6 +216,7 @@ export const componentListQuerySchema = paginationQuerySchema.extend({
     .transform((v) => v === 'true')
     .optional(),
   search: z.string().trim().min(1).max(100).optional(),
+  lang: langQuerySchema,
 });
 
 // ---------- Procedures ----------
@@ -158,6 +234,7 @@ export const procedureCreateSchema = z.object({
   safetyNotes: optionalText(2000),
   source: optionalText(300),
   vehicleModelIds: z.array(z.uuid()).max(100).optional(),
+  translations: translationsField(procedureTranslationInput).optional(),
 });
 
 export const procedureUpdateSchema = procedureCreateSchema
@@ -172,6 +249,7 @@ export const knowledgeListQuerySchema = paginationQuerySchema.extend({
   systemId: z.uuid().optional(),
   componentId: z.uuid().optional(),
   search: z.string().trim().min(1).max(100).optional(),
+  lang: langQuerySchema,
 });
 
 // ---------- Problems ----------
@@ -189,6 +267,7 @@ export const problemCreateSchema = z.object({
   componentId: z.uuid('Invalid component ID').nullable().optional(),
   source: optionalText(300),
   vehicleModelIds: z.array(z.uuid()).max(100).optional(),
+  translations: translationsField(problemTranslationInput).optional(),
 });
 
 export const problemUpdateSchema = problemCreateSchema
@@ -211,6 +290,7 @@ export const mediaCreateSchema = z.object({
   attribution: optionalText(300),
   ownerType: optionalText(60),
   ownerId: z.uuid('Invalid owner ID').nullable().optional(),
+  translations: translationsField(mediaTranslationInput).optional(),
 });
 
 export const mediaUpdateSchema = mediaCreateSchema
@@ -228,6 +308,7 @@ export const mediaListQuerySchema = paginationQuerySchema.extend({
     .enum(['true', 'false'])
     .transform((v) => v === 'true')
     .optional(),
+  lang: langQuerySchema,
 });
 
 // ---------- Dataset sources ----------
@@ -285,6 +366,13 @@ export const importBatchListQuerySchema = paginationQuerySchema.extend({
 });
 
 // ---------- Documentation schemas (Swagger/Ajv) ----------
+
+const translationsDocField = z
+  .record(z.string(), z.record(z.string(), z.any()))
+  .optional()
+  .describe(
+    'Optional translations keyed by language code (e.g. "am"). English content belongs to the base fields.',
+  );
 
 const str = z.string();
 const strOrNull = z.union([z.string(), z.null()]);
@@ -350,38 +438,70 @@ export const configurationJsonSchema = z.object({
   updatedAt: isoDate,
 });
 
+const languageMetaJson = {
+  language: str.optional().describe('Resolved content language (falls back to en)'),
+  availableLanguages: z
+    .array(str)
+    .optional()
+    .describe('Languages with content for this entity'),
+};
+
+const systemTranslationJson = z.object({
+  language: str,
+  name: strOrNull,
+  description: strOrNull,
+});
+
+const componentTranslationJson = z.object({
+  language: str,
+  name: strOrNull,
+  description: strOrNull,
+  purpose: strOrNull,
+  location: strOrNull,
+});
+
+const procedureTranslationJson = z.object({
+  language: str,
+  title: strOrNull,
+  summary: strOrNull,
+  content: strOrNull,
+  safetyNotes: strOrNull,
+});
+
+const problemTranslationJson = z.object({
+  language: str,
+  title: strOrNull,
+  summary: strOrNull,
+  symptoms: strOrNull,
+  possibleCauses: z.array(str),
+  diagnosticSteps: z.array(str),
+  repairGuidance: strOrNull,
+  safetyWarnings: z.array(str),
+});
+
+const mediaTranslationJson = z.object({
+  language: str,
+  title: strOrNull,
+  description: strOrNull,
+  altText: strOrNull,
+});
+
 export const systemJsonSchema = z.object({
   id: str,
   name: str,
   slug: str,
   description: strOrNull,
-  category: strOrNull,
+  category: strOrNull.describe('Category display label in the resolved language'),
+  categoryKey: strOrNull.describe('Canonical English category value used for filtering'),
   isActive: bool,
   componentCount: z.number().int(),
   createdAt: isoDate,
   updatedAt: isoDate,
+  ...languageMetaJson,
+  translations: z.array(systemTranslationJson).optional(),
 });
 
-export const systemDetailJsonSchema = systemJsonSchema.extend({
-  components: z.array(
-    z.object({
-      id: str,
-      systemId: str,
-      name: str,
-      description: strOrNull,
-      purpose: strOrNull,
-      location: strOrNull,
-      isActive: bool,
-      system: systemRefJson,
-      procedureCount: z.number().int(),
-      problemCount: z.number().int(),
-      createdAt: isoDate,
-      updatedAt: isoDate,
-    }),
-  ),
-});
-
-export const componentJsonSchema = z.object({
+const localizedComponentJson = z.object({
   id: str,
   systemId: str,
   name: str,
@@ -394,7 +514,15 @@ export const componentJsonSchema = z.object({
   problemCount: z.number().int(),
   createdAt: isoDate,
   updatedAt: isoDate,
+  ...languageMetaJson,
+  translations: z.array(componentTranslationJson).optional(),
 });
+
+export const systemDetailJsonSchema = systemJsonSchema.extend({
+  components: z.array(localizedComponentJson),
+});
+
+export const componentJsonSchema = localizedComponentJson;
 
 const linkedVehicleJson = z.object({
   id: str,
@@ -420,6 +548,8 @@ export const procedureJsonSchema = z.object({
   vehicles: z.array(linkedVehicleJson),
   createdAt: isoDate,
   updatedAt: isoDate,
+  ...languageMetaJson,
+  translations: z.array(procedureTranslationJson).optional(),
 });
 
 export const problemJsonSchema = z.object({
@@ -442,6 +572,8 @@ export const problemJsonSchema = z.object({
   vehicles: z.array(linkedVehicleJson),
   createdAt: isoDate,
   updatedAt: isoDate,
+  ...languageMetaJson,
+  translations: z.array(problemTranslationJson).optional(),
 });
 
 export const mediaJsonSchema = z.object({
@@ -459,6 +591,8 @@ export const mediaJsonSchema = z.object({
   isActive: bool,
   createdAt: isoDate,
   updatedAt: isoDate,
+  ...languageMetaJson,
+  translations: z.array(mediaTranslationJson).optional(),
 });
 
 export const datasetSourceJsonSchema = z.object({
@@ -509,8 +643,11 @@ export const modelOverviewJsonSchema = z.object({
       title: str,
       slug: str,
       summary: strOrNull,
-      category: str,
+      category: str.describe('Category display label in the resolved language'),
+      categoryKey: str.describe('Canonical English category value'),
       publishedAt: strOrNull,
+      language: str.optional(),
+      availableLanguages: z.array(str).optional(),
     }),
   ),
   media: z.array(mediaJsonSchema),
@@ -549,6 +686,7 @@ export const systemDocSchema = z.object({
   slug: str.describe('Lowercase kebab-case identifier'),
   description: str.optional(),
   category: str.optional(),
+  translations: translationsDocField,
 });
 
 export const componentDocSchema = z.object({
@@ -557,6 +695,7 @@ export const componentDocSchema = z.object({
   description: str.optional(),
   purpose: str.optional(),
   location: str.optional(),
+  translations: translationsDocField,
 });
 
 export const procedureDocSchema = z.object({
@@ -570,6 +709,7 @@ export const procedureDocSchema = z.object({
   safetyNotes: str.optional(),
   source: str.optional(),
   vehicleModelIds: z.array(str).optional(),
+  translations: translationsDocField,
 });
 
 export const problemDocSchema = z.object({
@@ -585,6 +725,7 @@ export const problemDocSchema = z.object({
   componentId: str.nullable().optional(),
   source: str.optional(),
   vehicleModelIds: z.array(str).optional(),
+  translations: translationsDocField,
 });
 
 export const mediaDocSchema = z.object({
@@ -598,6 +739,7 @@ export const mediaDocSchema = z.object({
   attribution: str.optional(),
   ownerType: str.optional(),
   ownerId: str.nullable().optional(),
+  translations: translationsDocField,
 });
 
 export const datasetSourceDocSchema = z.object({

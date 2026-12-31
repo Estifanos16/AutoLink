@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { ContentLanguageToggle } from '../../../../src/components/language';
 import {
   ExpandableProcedure,
   ProblemCard,
@@ -13,6 +15,7 @@ import {
   Tag,
 } from '../../../../src/components/Screen';
 import { useTheme, useThemedStyles, type ThemeColors } from '../../../../src/lib/theme';
+import { useI18n, type LanguageCode } from '../../../../src/lib/i18n';
 import { getModelOverview } from '../../../../src/features/vehicles/api';
 import { RADIUS } from '../../../../src/components/ui';
 import { useAuth } from '../../../../src/lib/auth';
@@ -22,9 +25,9 @@ import type {
   ModelOverview,
 } from '../../../../src/lib/types';
 
-function yearRange(start: number | null, end: number | null) {
+function yearRange(start: number | null, end: number | null, present: string) {
   if (!start && !end) return null;
-  return `${start ?? '?'}–${end ?? 'present'}`;
+  return `${start ?? '?'}–${end ?? present}`;
 }
 
 function specLine(parts: (string | null | undefined)[]) {
@@ -44,20 +47,52 @@ export default function ModelDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { user } = useAuth();
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const router = useRouter();
-  const { state, reload } = useFetch<ModelOverview>(() => getModelOverview(id), [id]);
+  // Per-content language override keyed to this model; defaults to the
+  // system preference and never writes back to the account preference.
+  const [override, setOverride] = useState<{ id: string; lang: LanguageCode } | null>(null);
+  const contentLang = override?.id === id ? override.lang : language;
+  const setContentLang = (lang: LanguageCode) => setOverride({ id, lang });
+  const { state, reload } = useFetch<ModelOverview>(
+    () => getModelOverview(id, contentLang),
+    [id, contentLang],
+  );
   const isPreferred = user?.vehicle?.id === id;
+
+  // The overview bundles several localized entities; derive the served
+  // language and the union of available translations for the toggle.
+  const localized = state.status === 'success'
+    ? [
+        ...state.data.systems,
+        ...state.data.procedures,
+        ...state.data.problems,
+        ...state.data.guides,
+        ...state.data.media,
+      ]
+    : [];
+  const servedLanguage =
+    localized.find((x) => 'language' in x && x.language)?.language ?? contentLang;
+  const availableLanguages = [
+    ...new Set(
+      localized.flatMap((x) =>
+        'availableLanguages' in x && Array.isArray(x.availableLanguages)
+          ? x.availableLanguages
+          : [],
+      ),
+    ),
+  ] as LanguageCode[];
 
   return (
     <>
       <Stack.Screen
         options={{
-          title: state.status === 'success' ? state.data.model.name : 'Model',
+          title: state.status === 'success' ? state.data.model.name : t('vehicles.modelFallback'),
         }}
       />
       <Screen>
-        {state.status === 'loading' ? <LoadingView label="Loading…" /> : null}
+        {state.status === 'loading' ? <LoadingView label={t('common.loading')} /> : null}
         {state.status === 'error' ? (
           <ErrorView message={state.message} onRetry={reload} />
         ) : null}
@@ -72,22 +107,30 @@ export default function ModelDetailScreen() {
               {isPreferred ? (
                 <View style={styles.yoursBadge}>
                   <Ionicons name="star" size={12} color={colors.accent} />
-                  <Text style={styles.yoursText}>Your selected vehicle</Text>
+                  <Text style={styles.yoursText}>{t('vehicles.yourSelectedVehicle')}</Text>
                 </View>
               ) : null}
             </View>
 
             <Card>
-              <Text style={styles.sectionTitle}>About this model</Text>
+              <ContentLanguageToggle
+                value={contentLang}
+                onChange={setContentLang}
+                servedLanguage={servedLanguage}
+                availableLanguages={availableLanguages.length ? availableLanguages : undefined}
+              />
+            </Card>
+
+            <Card>
+              <Text style={styles.sectionTitle}>{t('vehicles.aboutModel')}</Text>
               <Text style={styles.description}>
-                {state.data.model.description ??
-                  'No description has been published for this model yet.'}
+                {state.data.model.description ?? t('vehicles.noModelDescription')}
               </Text>
             </Card>
 
             {state.data.generations.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Generations</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.generations')}</Text>
                 {state.data.generations.map((g) => (
                   <View key={g.id} style={styles.listItem}>
                     <View style={styles.listItemHeader}>
@@ -95,10 +138,10 @@ export default function ModelDetailScreen() {
                         <Text style={styles.listItemTitle}>{g.name}</Text>
                         <Text style={styles.listItemMeta}>
                           {[
-                            yearRange(g.yearStart, g.yearEnd),
+                            yearRange(g.yearStart, g.yearEnd, t('vehicles.present')),
                             g.chassisCode,
                             g.configurationCount
-                              ? `${g.configurationCount} configuration${g.configurationCount === 1 ? '' : 's'}`
+                              ? t('common.configuration', { count: g.configurationCount })
                               : null,
                           ]
                             .filter(Boolean)
@@ -113,7 +156,7 @@ export default function ModelDetailScreen() {
 
             {state.data.configurations.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Engine & variants</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.engineVariants')}</Text>
                 {state.data.configurations.map((c) => (
                   <View key={c.id} style={styles.listItem}>
                     <Text style={styles.listItemTitle}>
@@ -130,7 +173,7 @@ export default function ModelDetailScreen() {
                         c.torqueNm ? `${c.torqueNm} Nm` : null,
                         c.transmission,
                         c.drivetrain,
-                        yearRange(c.yearStart, c.yearEnd),
+                        yearRange(c.yearStart, c.yearEnd, t('vehicles.present')),
                       ])}
                     </Text>
                   </View>
@@ -140,7 +183,7 @@ export default function ModelDetailScreen() {
 
             {state.data.procedures.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Maintenance</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.maintenance')}</Text>
                 {state.data.procedures.map((p) => (
                   <ExpandableProcedure key={p.id} item={p} />
                 ))}
@@ -149,7 +192,7 @@ export default function ModelDetailScreen() {
 
             {state.data.problems.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Common problems</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.commonProblems')}</Text>
                 {state.data.problems.map((p) => (
                   <ProblemCard key={p.id} item={p} />
                 ))}
@@ -158,7 +201,7 @@ export default function ModelDetailScreen() {
 
             {state.data.guides.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Related guides</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.relatedGuides')}</Text>
                 {state.data.guides.map((g) => (
                   <Pressable
                     key={g.id}
@@ -183,7 +226,7 @@ export default function ModelDetailScreen() {
 
             {state.data.systems.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Vehicle systems</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.vehicleSystems')}</Text>
                 <View style={styles.systemGrid}>
                   {state.data.systems.map((s) => (
                     <Pressable
@@ -194,7 +237,7 @@ export default function ModelDetailScreen() {
                       ]}
                       onPress={() => router.push(`/systems/${s.id}`)}
                       accessibilityRole="button"
-                      accessibilityLabel={`Open ${s.name} system`}
+                      accessibilityLabel={t('systems.openSystem', { name: s.name })}
                     >
                       <Ionicons name="cog-outline" size={14} color={colors.primary} />
                       <Text style={styles.systemChipText}>
@@ -210,7 +253,7 @@ export default function ModelDetailScreen() {
 
             {state.data.media.length > 0 ? (
               <Card>
-                <Text style={styles.sectionTitle}>Diagrams & media</Text>
+                <Text style={styles.sectionTitle}>{t('vehicles.diagramsMedia')}</Text>
                 {state.data.media.map((m) => (
                   <Pressable
                     key={m.id}

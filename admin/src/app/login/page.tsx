@@ -3,8 +3,32 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { inputCls, btnCls } from '@/lib/knowledge';
+import { LANGUAGES, useI18n } from '@/lib/i18n';
+
+function LanguagePicker() {
+  const { lang, setLang } = useI18n();
+  return (
+    <div className="absolute right-4 top-4 flex gap-1 rounded-lg border border-slate-200 bg-surface p-1 text-xs font-medium">
+      {LANGUAGES.map((l) => (
+        <button
+          key={l.code}
+          type="button"
+          onClick={() => setLang(l.code)}
+          className={`rounded-md px-2.5 py-1 ${
+            lang === l.code
+              ? 'bg-brand-500 text-ink'
+              : 'text-slate-600 hover:bg-slate-100'
+          }`}
+        >
+          {l.nativeLabel}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function LoginPage() {
+  const { t } = useI18n();
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
@@ -23,20 +47,21 @@ export default function LoginPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        setError(data.message ?? 'Login failed');
+        setError(data.message ?? t('login.loginFailed'));
         return;
       }
       router.push('/dashboard');
       router.refresh();
     } catch {
-      setError('Network error. Please try again.');
+      setError(t('login.networkError'));
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-page px-4 py-10">
+    <main className="relative flex min-h-screen items-center justify-center bg-page px-4 py-10">
+      <LanguagePicker />
       <div className="grid w-full max-w-4xl overflow-hidden rounded-2xl border border-slate-200 bg-surface shadow-xl lg:grid-cols-[1fr_1.1fr]">
         {/* Brand panel */}
         <div className="hidden flex-col justify-between bg-sidebar p-8 lg:flex">
@@ -51,20 +76,19 @@ export default function LoginPage() {
             <div>
               <p className="text-lg font-bold text-slate-900">AutoLink</p>
               <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-                Admin Console
+                {t('shell.adminConsole')}
               </p>
             </div>
           </div>
           <div>
             <h2 className="text-2xl font-bold leading-snug text-slate-900">
-              Manage vehicles, knowledge and driver assistance in one place.
+              {t('login.tagline')}
             </h2>
             <p className="mt-3 text-sm text-slate-500">
-              Catalogs, maintenance knowledge, imports and support requests —
-              built for the AutoLink platform.
+              {t('login.taglineDetail')}
             </p>
           </div>
-          <p className="text-xs text-slate-500">Authorized administrators only.</p>
+          <p className="text-xs text-slate-500">{t('login.authorizedOnly')}</p>
         </div>
 
         {/* Form panel */}
@@ -78,18 +102,18 @@ export default function LoginPage() {
               </svg>
             </span>
             <div>
-              <p className="text-lg font-bold text-slate-900">AutoLink Admin</p>
-              <p className="text-xs text-slate-500">Sign in to continue</p>
+              <p className="text-lg font-bold text-slate-900">{t('login.titleMobile')}</p>
+              <p className="text-xs text-slate-500">{t('login.signInToContinue')}</p>
             </div>
           </div>
-          <h1 className="hidden text-xl font-bold text-slate-900 lg:block">Sign in</h1>
+          <h1 className="hidden text-xl font-bold text-slate-900 lg:block">{t('login.signIn')}</h1>
           <p className="mt-1 hidden text-sm text-slate-500 lg:block">
-            Use your administrator account to continue.
+            {t('login.signInHint')}
           </p>
           <form onSubmit={onSubmit} className="mt-6 space-y-4">
             <div>
               <label htmlFor="identifier" className="mb-1 block text-sm font-medium text-slate-700">
-                Email or phone
+                {t('login.emailOrPhone')}
               </label>
               <input
                 id="identifier"
@@ -103,7 +127,7 @@ export default function LoginPage() {
             </div>
             <div>
               <label htmlFor="password" className="mb-1 block text-sm font-medium text-slate-700">
-                Password
+                {t('common.password')}
               </label>
               <input
                 id="password"
@@ -121,7 +145,7 @@ export default function LoginPage() {
               </p>
             )}
             <button type="submit" disabled={loading} className={`${btnCls} w-full`}>
-              {loading ? 'Signing in…' : 'Sign in'}
+              {loading ? t('login.signingIn') : t('login.signIn')}
             </button>
           </form>
         </div>

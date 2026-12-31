@@ -10,46 +10,49 @@ export type IconName =
 
 export interface NavItem {
   href: string;
-  label: string;
+  /** i18n dictionary key (see lib/i18n) resolved via t(). */
+  labelKey: string;
   icon: IconName;
   ownerOnly?: boolean;
 }
 
 export interface NavGroup {
-  label: string;
+  labelKey: string;
   items: NavItem[];
 }
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: 'Main',
+    labelKey: 'nav.groups.main',
     items: [
-      { href: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
-      { href: '/dashboard/assistance', label: 'Assistance Requests', icon: 'assistance' },
+      { href: '/dashboard', labelKey: 'nav.items.dashboard', icon: 'dashboard' },
+      { href: '/dashboard/assistance', labelKey: 'nav.items.assistance', icon: 'assistance' },
     ],
   },
   {
-    label: 'Vehicle Management',
+    labelKey: 'nav.groups.vehicleManagement',
     items: [
-      { href: '/dashboard/vehicles', label: 'Vehicle Brands & Models', icon: 'vehicles' },
-      { href: '/dashboard/vehicle-data', label: 'Vehicle Data', icon: 'vehicleData' },
+      { href: '/dashboard/vehicles', labelKey: 'nav.items.vehicles', icon: 'vehicles' },
+      { href: '/dashboard/vehicle-data', labelKey: 'nav.items.vehicleData', icon: 'vehicleData' },
     ],
   },
   {
-    label: 'Knowledge Management',
+    labelKey: 'nav.groups.knowledgeManagement',
     items: [
-      { href: '/dashboard/knowledge', label: 'Systems & Components', icon: 'knowledge' },
-      { href: '/dashboard/guides', label: 'Guides', icon: 'guides' },
+      { href: '/dashboard/knowledge', labelKey: 'nav.items.knowledge', icon: 'knowledge' },
+      { href: '/dashboard/guides', labelKey: 'nav.items.guides', icon: 'guides' },
     ],
   },
   {
-    label: 'Data Management',
-    items: [{ href: '/dashboard/imports', label: 'Imports & Datasets', icon: 'imports' }],
+    labelKey: 'nav.groups.dataManagement',
+    items: [
+      { href: '/dashboard/imports', labelKey: 'nav.items.imports', icon: 'imports' },
+    ],
   },
   {
-    label: 'Administration',
+    labelKey: 'nav.groups.administration',
     items: [
-      { href: '/dashboard/admins', label: 'Admin Management', icon: 'admins', ownerOnly: true },
+      { href: '/dashboard/admins', labelKey: 'nav.items.admins', icon: 'admins', ownerOnly: true },
     ],
   },
 ];
@@ -73,18 +76,25 @@ export function isGroupExpanded(
   return containsActiveItem || !closedGroups.has(groupLabel);
 }
 
-const ROUTE_TITLES: { href: string; title: string; group: string }[] = NAV_GROUPS.flatMap(
-  (group) =>
-    group.items.map((item) => ({ href: item.href, title: item.label, group: group.label })),
-);
+const ROUTE_TITLES: { href: string; titleKey: string; groupKey: string }[] =
+  NAV_GROUPS.flatMap((group) =>
+    group.items.map((item) => ({
+      href: item.href,
+      titleKey: item.href === '/dashboard' ? 'nav.overview' : item.labelKey,
+      groupKey: group.labelKey,
+    })),
+  );
 
-/** Resolves the header title/breadcrumb for a pathname (longest prefix wins). */
-export function pageTitleFor(pathname: string): { title: string; group: string | null } {
-  let best: { href: string; title: string; group: string } | null = null;
+/** Resolves the header title/breadcrumb i18n keys for a pathname (longest prefix wins). */
+export function pageTitleFor(pathname: string): {
+  titleKey: string;
+  groupKey: string | null;
+} {
+  let best: { href: string; titleKey: string; groupKey: string } | null = null;
   for (const route of ROUTE_TITLES) {
     const matches = pathname === route.href || pathname.startsWith(`${route.href}/`);
     if (matches && (!best || route.href.length > best.href.length)) best = route;
   }
-  if (!best) return { title: 'Dashboard', group: null };
-  return { title: best.title === 'Dashboard' ? 'Overview' : best.title, group: best.group };
+  if (!best) return { titleKey: 'nav.items.dashboard', groupKey: null };
+  return { titleKey: best.titleKey, groupKey: best.groupKey };
 }

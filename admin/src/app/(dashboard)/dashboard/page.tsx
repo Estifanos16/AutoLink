@@ -1,5 +1,9 @@
+'use client';
+
 import Link from 'next/link';
-import { apiFetch, ApiError } from '@/lib/api';
+import { useEffect, useState } from 'react';
+import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
 
 interface Stats {
   drivers: number;
@@ -9,8 +13,6 @@ interface Stats {
   models: { total: number; active: number };
   guides: { total: number; published: number; drafts: number };
 }
-
-export const dynamic = 'force-dynamic';
 
 type IconName = 'users' | 'requests' | 'progress' | 'resolved' | 'brands' | 'models' | 'guides' | 'admins' | 'knowledge' | 'imports';
 
@@ -91,64 +93,90 @@ function Card({
   );
 }
 
-const QUICK_ACTIONS = [
-  { href: '/dashboard/vehicles', label: 'Manage vehicles', desc: 'Brands & models', icon: 'brands' as IconName, cls: 'bg-brand-500/15 text-brand-600' },
-  { href: '/dashboard/knowledge', label: 'Knowledge base', desc: 'Systems & components', icon: 'knowledge' as IconName, cls: 'bg-blue-100 text-blue-700' },
-  { href: '/dashboard/guides', label: 'Guides', desc: 'Maintenance guides', icon: 'guides' as IconName, cls: 'bg-purple-100 text-purple-700' },
-  { href: '/dashboard/imports', label: 'Imports', desc: 'Datasets & CSV', icon: 'imports' as IconName, cls: 'bg-amber-100 text-amber-700' },
-];
+const STATUS_KEYS: Record<string, string> = {
+  OPEN: 'overview.statusOpen',
+  IN_PROGRESS: 'overview.statusInProgress',
+  RESOLVED: 'overview.statusResolved',
+  CLOSED: 'overview.statusClosed',
+  CANCELLED: 'overview.statusCancelled',
+};
 
-export default async function OverviewPage() {
-  let stats: Stats | null = null;
-  let error: string | null = null;
-  try {
-    stats = await apiFetch<Stats>('/admin/stats');
-  } catch (e) {
-    error = e instanceof ApiError ? e.message : 'Failed to load statistics';
-  }
+export default function OverviewPage() {
+  const api = useApi();
+  const { t } = useI18n();
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    api<Stats>('admin/stats')
+      .then((res) => {
+        if (!cancelled) setStats(res);
+      })
+      .catch((e) => {
+        if (!cancelled)
+          setError(e instanceof Error ? e.message : t('overview.failedStats'));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once per mount
+  }, [api]);
+
+  const quickActions = [
+    { href: '/dashboard/vehicles', label: t('overview.qaVehicles'), desc: t('overview.qaVehiclesDesc'), icon: 'brands' as IconName, cls: 'bg-brand-500/15 text-brand-600' },
+    { href: '/dashboard/knowledge', label: t('overview.qaKnowledge'), desc: t('overview.qaKnowledgeDesc'), icon: 'knowledge' as IconName, cls: 'bg-blue-100 text-blue-700' },
+    { href: '/dashboard/guides', label: t('overview.qaGuides'), desc: t('overview.qaGuidesDesc'), icon: 'guides' as IconName, cls: 'bg-purple-100 text-purple-700' },
+    { href: '/dashboard/imports', label: t('overview.qaImports'), desc: t('overview.qaImportsDesc'), icon: 'imports' as IconName, cls: 'bg-amber-100 text-amber-700' },
+  ];
 
   return (
     <div>
-      <p className="text-sm text-slate-500">
-        Welcome back — here&apos;s what&apos;s happening across AutoLink.
-      </p>
+      <p className="text-sm text-slate-500">{t('overview.welcome')}</p>
 
       {error ? (
         <p role="alert" className="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>
       ) : stats ? (
         <>
           <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <Card label="Drivers" value={stats.drivers} icon="users" iconCls="bg-blue-100 text-blue-700" />
-            <Card label="Open requests" value={stats.requestsByStatus.OPEN ?? 0} icon="requests" iconCls="bg-amber-100 text-amber-700" />
-            <Card label="In progress" value={stats.requestsByStatus.IN_PROGRESS ?? 0} icon="progress" iconCls="bg-orange-100 text-orange-700" />
-            <Card label="Resolved" value={stats.requestsByStatus.RESOLVED ?? 0} icon="resolved" iconCls="bg-green-100 text-green-700" />
+            <Card label={t('overview.drivers')} value={stats.drivers} icon="users" iconCls="bg-blue-100 text-blue-700" />
+            <Card label={t('overview.openRequests')} value={stats.requestsByStatus.OPEN ?? 0} icon="requests" iconCls="bg-amber-100 text-amber-700" />
+            <Card label={t('overview.inProgress')} value={stats.requestsByStatus.IN_PROGRESS ?? 0} icon="progress" iconCls="bg-orange-100 text-orange-700" />
+            <Card label={t('overview.resolved')} value={stats.requestsByStatus.RESOLVED ?? 0} icon="resolved" iconCls="bg-green-100 text-green-700" />
             <Card
-              label="Brands"
+              label={t('overview.brands')}
               value={stats.brands.total}
-              hint={`${stats.brands.active} active`}
+              hint={t('overview.activeHint', { count: stats.brands.active })}
               icon="brands"
               iconCls="bg-brand-500/15 text-brand-600"
             />
             <Card
-              label="Models"
+              label={t('overview.models')}
               value={stats.models.total}
-              hint={`${stats.models.active} active`}
+              hint={t('overview.activeHint', { count: stats.models.active })}
               icon="models"
               iconCls="bg-slate-100 text-slate-600"
             />
             <Card
-              label="Guides"
+              label={t('overview.guides')}
               value={stats.guides.total}
-              hint={`${stats.guides.published} published · ${stats.guides.drafts} drafts`}
+              hint={t('overview.guidesHint', {
+                published: stats.guides.published,
+                drafts: stats.guides.drafts,
+              })}
               icon="guides"
               iconCls="bg-purple-100 text-purple-700"
             />
-            <Card label="Admins" value={stats.admins} icon="admins" iconCls="bg-teal-100 text-teal-700" />
+            <Card label={t('overview.admins')} value={stats.admins} icon="admins" iconCls="bg-teal-100 text-teal-700" />
           </div>
 
-          <h2 className="mt-8 text-base font-semibold text-slate-900">Quick actions</h2>
+          <h2 className="mt-8 text-base font-semibold text-slate-900">{t('overview.quickActions')}</h2>
           <div className="mt-3 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {QUICK_ACTIONS.map((a) => (
+            {quickActions.map((a) => (
               <Link
                 key={a.href}
                 href={a.href}
@@ -166,19 +194,21 @@ export default async function OverviewPage() {
           </div>
 
           <h2 className="mt-8 text-base font-semibold text-slate-900">
-            Assistance requests by status
+            {t('overview.requestsByStatus')}
           </h2>
           <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {Object.entries(stats.requestsByStatus).map(([status, count]) => (
               <div key={status} className="card p-4 text-center">
                 <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
-                  {status.replace('_', ' ')}
+                  {STATUS_KEYS[status] ? t(STATUS_KEYS[status]) : status.replace('_', ' ')}
                 </p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">{count}</p>
               </div>
             ))}
           </div>
         </>
+      ) : loading ? (
+        <p className="mt-6 text-sm text-slate-500">{t('common.loading')}</p>
       ) : null}
     </div>
   );

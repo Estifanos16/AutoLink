@@ -966,14 +966,24 @@ describe('bulk system creation', () => {
   it('lists distinct non-empty categories for admins only', async () => {
     const res = await inject({
       method: 'GET',
-      url: '/api/v1/admin/knowledge/systems/categories',
+      url: '/api/v1/admin/knowledge/systems/categories?lang=en',
       headers: auth(adminToken),
     });
     expect(res.statusCode).toBe(200);
-    const cats = res.json().data as string[];
+    const cats = (res.json().data as { value: string }[]).map((c) => c.value);
     expect(cats).toContain('Powertrain');
     expect(cats).toContain('Test');
     expect(cats.every((c) => c.trim().length > 0)).toBe(true);
+
+    // Legacy contract: no `lang` param returns plain canonical strings.
+    const legacy = await inject({
+      method: 'GET',
+      url: '/api/v1/admin/knowledge/systems/categories',
+      headers: auth(adminToken),
+    });
+    expect(legacy.statusCode).toBe(200);
+    expect(legacy.json().data).toContain('Powertrain');
+    expect(typeof legacy.json().data[0]).toBe('string');
 
     const anon = await inject({
       method: 'GET',
@@ -1137,10 +1147,12 @@ describe('system search and categories', () => {
   it('lists public categories without auth and admin search covers description', async () => {
     const cats = await inject({
       method: 'GET',
-      url: '/api/v1/knowledge/systems/categories',
+      url: '/api/v1/knowledge/systems/categories?lang=en',
     });
     expect(cats.statusCode).toBe(200);
-    expect(cats.json().data).toContain(alphaCat);
+    expect(
+      (cats.json().data as { value: string }[]).map((c) => c.value),
+    ).toContain(alphaCat);
 
     const adminSearch = await inject({
       method: 'GET',

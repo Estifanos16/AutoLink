@@ -11,6 +11,8 @@ import {
 } from '../schemas/knowledge.js';
 import { brandCreateSchema, modelCreateSchema } from '../schemas/vehicles.js';
 import { guideCreateSchema } from '../schemas/guides.js';
+import { syncTranslations, type TranslationInputMap } from './translations.js';
+import { syncImportedCategoryTranslation } from './categories.js';
 
 type Db = Prisma.TransactionClient | PrismaClient;
 
@@ -118,6 +120,69 @@ const strArr = (v: unknown): string[] | undefined => {
 };
 
 const ci = (col: string) => ({ equals: col, mode: 'insensitive' as const });
+
+// ---------- Bilingual import columns ----------
+// Amharic content is supplied via `<field>Am` columns (e.g. `nameAm`,
+// `titleAm`, `contentAm`). They are written to the entity's translation
+// rows for language "am"; the base columns remain English.
+
+interface LocalizedField {
+  name: string;
+  kind: 'text' | 'list';
+}
+
+const AM_FIELDS: Record<string, LocalizedField[]> = {
+  systems: [
+    { name: 'name', kind: 'text' },
+    { name: 'description', kind: 'text' },
+  ],
+  components: [
+    { name: 'name', kind: 'text' },
+    { name: 'description', kind: 'text' },
+    { name: 'purpose', kind: 'text' },
+    { name: 'location', kind: 'text' },
+  ],
+  procedures: [
+    { name: 'title', kind: 'text' },
+    { name: 'summary', kind: 'text' },
+    { name: 'content', kind: 'text' },
+    { name: 'safetyNotes', kind: 'text' },
+  ],
+  problems: [
+    { name: 'title', kind: 'text' },
+    { name: 'summary', kind: 'text' },
+    { name: 'symptoms', kind: 'text' },
+    { name: 'possibleCauses', kind: 'list' },
+    { name: 'diagnosticSteps', kind: 'list' },
+    { name: 'repairGuidance', kind: 'text' },
+    { name: 'safetyWarnings', kind: 'list' },
+  ],
+  guides: [
+    { name: 'title', kind: 'text' },
+    { name: 'summary', kind: 'text' },
+    { name: 'content', kind: 'text' },
+  ],
+  media: [
+    { name: 'title', kind: 'text' },
+    { name: 'description', kind: 'text' },
+    { name: 'altText', kind: 'text' },
+  ],
+};
+
+function extractAmharic(
+  entityType: keyof typeof AM_FIELDS,
+  data: Record<string, unknown>,
+): TranslationInputMap | undefined {
+  const fields = AM_FIELDS[entityType];
+  if (!fields) return undefined;
+  const am: Record<string, unknown> = {};
+  for (const field of fields) {
+    const raw = data[`${field.name}Am`] ?? data[`${field.name}_am`];
+    const value = field.kind === 'list' ? strArr(raw) : str(raw);
+    if (value !== undefined) am[field.name] = value;
+  }
+  return Object.keys(am).length > 0 ? { am } : undefined;
+}
 
 async function findBrand(db: Db, name: string) {
   return db.vehicleBrand.findFirst({ where: { name: ci(name) } });
@@ -416,20 +481,30 @@ async function importSystems(records: ImportRecord[], ctx: Ctx) {
     }
     // VehicleSystem.name and .slug are both unique — match on either so a
     // name collision can't abort the surrounding transaction.
+    const translations = extractAmharic('systems', data);
+    const amCategory = str(data.categoryAm ?? data.category_am);
     const existing = await ctx.db.vehicleSystem.findFirst({
       where: { OR: [{ slug: parsed.data.slug }, { name: ci(parsed.data.name) }] },
     });
     if (existing) {
       if (ctx.updateExisting) {
         if (!ctx.dryRun) {
+          const effectiveCategory = parsed.data.category ?? existing.category;
           await ctx.db.vehicleSystem.update({
             where: { id: existing.id },
             data: {
               name: parsed.data.name,
               description: parsed.data.description ?? existing.description,
-              category: parsed.data.category ?? existing.category,
+              category: effectiveCategory,
             },
           });
+          await syncTranslations(ctx.db, 'vehicleSystem', existing.id, translations);
+          await syncImportedCategoryTranslation(
+            ctx.db,
+            'system',
+            effectiveCategory,
+            amCategory,
+          );
         }
         ok(ctx);
       } else {
@@ -438,7 +513,14 @@ async function importSystems(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
     if (!ctx.dryRun) {
-      await ctx.db.vehicleSystem.create({ data: parsed.data });
+      const created = await ctx.db.vehicleSystem.create({ data: parsed.data });
+      await syncTranslations(ctx.db, 'vehicleSystem', created.id, translations);
+      await syncImportedCategoryTranslation(
+        ctx.db,
+        'system',
+        parsed.data.category,
+        amCategory,
+      );
     }
     ok(ctx);
   }
@@ -468,6 +550,7 @@ async function importComponents(records: ImportRecord[], ctx: Ctx) {
       fail(ctx, row, 'Invalid record fields', 'fields');
       continue;
     }
+    const translations = extractAmharic('components', data);
     const existing = await ctx.db.vehicleComponent.findUnique({
       where: { systemId_name: { systemId: system.id, name: parsed.data.name } },
     });
@@ -481,6 +564,7 @@ async function importComponents(records: ImportRecord[], ctx: Ctx) {
               Object.entries(rest).filter(([, v]) => v !== undefined),
             ),
           });
+          await syncTranslations(ctx.db, 'vehicleComponent', existing.id, translations);
         }
         ok(ctx);
       } else {
@@ -489,7 +573,8 @@ async function importComponents(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
     if (!ctx.dryRun) {
-      await ctx.db.vehicleComponent.create({ data: parsed.data });
+      const created = await ctx.db.vehicleComponent.create({ data: parsed.data });
+      await syncTranslations(ctx.db, 'vehicleComponent', created.id, translations);
     }
     ok(ctx);
   }
@@ -578,6 +663,7 @@ async function importProcedures(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
 
+    const translations = extractAmharic('procedures', data);
     const existing = await ctx.db.maintenanceProcedure.findFirst({
       where: { title: ci(title) },
     });
@@ -591,6 +677,7 @@ async function importProcedures(records: ImportRecord[], ctx: Ctx) {
               Object.entries(rest).filter(([, v]) => v !== undefined),
             ),
           });
+          await syncTranslations(ctx.db, 'maintenanceProcedure', existing.id, translations);
           if (vehicleModelIds) {
             await syncLinks(ctx.db, 'procedureVehicle', 'procedureId', existing.id, vehicleModelIds);
           }
@@ -606,6 +693,7 @@ async function importProcedures(records: ImportRecord[], ctx: Ctx) {
       const created = await ctx.db.maintenanceProcedure.create({
         data: { ...rest, isPublished: false },
       });
+      await syncTranslations(ctx.db, 'maintenanceProcedure', created.id, translations);
       if (vehicleModelIds?.length) {
         await syncLinks(ctx.db, 'procedureVehicle', 'procedureId', created.id, vehicleModelIds);
       }
@@ -669,6 +757,7 @@ async function importProblems(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
 
+    const translations = extractAmharic('problems', data);
     const existing = await ctx.db.vehicleProblem.findFirst({
       where: { title: ci(title) },
     });
@@ -682,6 +771,7 @@ async function importProblems(records: ImportRecord[], ctx: Ctx) {
               Object.entries(rest).filter(([, v]) => v !== undefined),
             ),
           });
+          await syncTranslations(ctx.db, 'vehicleProblem', existing.id, translations);
           if (vehicleModelIds) {
             await syncLinks(ctx.db, 'problemVehicle', 'problemId', existing.id, vehicleModelIds);
           }
@@ -697,6 +787,7 @@ async function importProblems(records: ImportRecord[], ctx: Ctx) {
       const created = await ctx.db.vehicleProblem.create({
         data: { ...rest, isPublished: false },
       });
+      await syncTranslations(ctx.db, 'vehicleProblem', created.id, translations);
       if (vehicleModelIds?.length) {
         await syncLinks(ctx.db, 'problemVehicle', 'problemId', created.id, vehicleModelIds);
       }
@@ -731,6 +822,8 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
 
+    const translations = extractAmharic('guides', data);
+    const amCategory = str(data.categoryAm ?? data.category_am);
     const existing = await ctx.db.guide.findUnique({ where: { slug: parsed.data.slug } });
     if (existing) {
       if (ctx.updateExisting) {
@@ -744,6 +837,13 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
               category: parsed.data.category,
             },
           });
+          await syncTranslations(ctx.db, 'guide', existing.id, translations);
+          await syncImportedCategoryTranslation(
+            ctx.db,
+            'guide',
+            parsed.data.category,
+            amCategory,
+          );
           if (modelIds.length) {
             await syncLinks(ctx.db, 'guideVehicle', 'guideId', existing.id, modelIds);
           }
@@ -758,6 +858,13 @@ async function importGuides(records: ImportRecord[], ctx: Ctx) {
       const created = await ctx.db.guide.create({
         data: { ...parsed.data, slug: parsed.data.slug ?? slug, isPublished: false },
       });
+      await syncTranslations(ctx.db, 'guide', created.id, translations);
+      await syncImportedCategoryTranslation(
+        ctx.db,
+        'guide',
+        parsed.data.category,
+        amCategory,
+      );
       if (modelIds.length) {
         await syncLinks(ctx.db, 'guideVehicle', 'guideId', created.id, modelIds);
       }
@@ -789,6 +896,7 @@ async function importMedia(records: ImportRecord[], ctx: Ctx) {
       fail(ctx, row, 'Invalid record fields', 'fields');
       continue;
     }
+    const translations = extractAmharic('media', data);
     const existing = await ctx.db.mediaAsset.findUnique({ where: { url: parsed.data.url } });
     if (existing) {
       if (ctx.updateExisting) {
@@ -800,6 +908,7 @@ async function importMedia(records: ImportRecord[], ctx: Ctx) {
               Object.entries(rest).filter(([, v]) => v !== undefined),
             ),
           });
+          await syncTranslations(ctx.db, 'mediaAsset', existing.id, translations);
         }
         ok(ctx);
       } else {
@@ -808,7 +917,8 @@ async function importMedia(records: ImportRecord[], ctx: Ctx) {
       continue;
     }
     if (!ctx.dryRun) {
-      await ctx.db.mediaAsset.create({ data: parsed.data });
+      const created = await ctx.db.mediaAsset.create({ data: parsed.data });
+      await syncTranslations(ctx.db, 'mediaAsset', created.id, translations);
     }
     ok(ctx);
   }

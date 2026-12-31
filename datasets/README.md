@@ -61,6 +61,31 @@ Supported query/body flags:
 - `updateExisting` — update matching records instead of skipping them.
   Default is `false` (duplicates are skipped — imports are safe to re-run).
 
+## Bilingual content (English + Amharic)
+
+Knowledge entities (`systems`, `components`, `procedures`, `problems`,
+`guides`, `media`) accept Amharic translations via extra columns named
+`<field>Am` (e.g. `nameAm`, `titleAm`, `summaryAm`, `contentAm`).
+`<field>_am` is also accepted for compatibility with common CSV
+conventions.
+
+- Base columns stay English; `<field>Am` values are stored as the
+  entity's Amharic translation. They are never used as fallback content.
+- UTF-8 encoding is required for Amharic text. Save CSVs as UTF-8
+  (with or without BOM — both are handled).
+- List fields (e.g. `possibleCauses`, `safetyWarnings`) use the same
+  separator as the base columns (semicolons) in their `...Am` column.
+- Amharic columns are optional — rows without them import as
+  English-only content and remain editable later in the dashboard.
+- `updateExisting` updates the English base fields; Amharic columns on
+  an existing record update only the fields present in that row.
+- `categoryAm` / `category_am` (systems and guides only) set the shared
+  category display name — one Amharic label per canonical English
+  category, managed under Knowledge → Categories in the dashboard.
+- See `guides.template.csv` and `media.template.csv` for examples.
+- Vehicle taxonomy files (brands/models/generations/configurations) are
+  not localized — they are shared across languages.
+
 ## What happens on import
 
 - Records are validated per row; failures are reported with row numbers and

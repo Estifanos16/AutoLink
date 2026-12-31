@@ -1,4 +1,7 @@
 import { z } from 'zod';
+import { SUPPORTED_LANGUAGES } from '../lib/i18n.js';
+
+const languageSchema = z.enum(SUPPORTED_LANGUAGES);
 
 const phoneSchema = z
   .string()
@@ -22,6 +25,7 @@ const registerObject = z.object({
   email: emailSchema.optional(),
   phone: phoneSchema.optional(),
   vehicleModelId: z.uuid('Invalid vehicle model'),
+  preferredLanguage: languageSchema.optional(),
 });
 
 export const registerSchema = registerObject.refine(
@@ -39,6 +43,7 @@ const updateProfileObject = z.object({
   email: emailSchema.optional(),
   phone: phoneSchema.optional(),
   vehicleModelId: z.uuid('Invalid vehicle model').nullable().optional(),
+  preferredLanguage: languageSchema.optional(),
 });
 
 export const updateProfileSchema = updateProfileObject.refine(
@@ -58,6 +63,10 @@ export const registerDocSchema = z.object({
     .string()
     .uuid()
     .describe('Preferred vehicle model ID from the active catalog'),
+  preferredLanguage: z
+    .enum(SUPPORTED_LANGUAGES)
+    .optional()
+    .describe('Interface/content language preference (en, am). Defaults to en.'),
 });
 
 export const loginDocSchema = z.object({
@@ -75,6 +84,10 @@ export const updateProfileDocSchema = z.object({
     .nullable()
     .optional()
     .describe('Preferred vehicle model ID; null clears the selection'),
+  preferredLanguage: z
+    .enum(SUPPORTED_LANGUAGES)
+    .optional()
+    .describe('Interface/content language preference (en, am)'),
 });
 
 export const bootstrapOwnerSchema = z.object({

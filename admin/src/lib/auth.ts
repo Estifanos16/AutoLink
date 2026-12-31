@@ -17,6 +17,7 @@ export interface SessionUser {
   phone: string | null;
   role: 'DRIVER' | 'ADMIN';
   isOwner: boolean;
+  preferredLanguage?: string | null;
 }
 
 export async function getToken(): Promise<string | undefined> {

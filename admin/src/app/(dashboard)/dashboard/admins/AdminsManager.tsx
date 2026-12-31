@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useApi } from '@/lib/client-api';
+import { useI18n } from '@/lib/i18n';
 
 interface AdminUser {
   id: string;
@@ -15,6 +16,7 @@ interface AdminUser {
 
 export default function AdminsManager({ currentUserId }: { currentUserId: string }) {
   const api = useApi();
+  const { t } = useI18n();
   const router = useRouter();
   const [admins, setAdmins] = useState<AdminUser[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -38,9 +40,9 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
       setError(null);
       setAdmins(res);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load admins');
+      setError(e instanceof Error ? e.message : t('admins.failedLoad'));
     }
-  }, [api]);
+  }, [api, t]);
 
   useEffect(() => {
     const t = setTimeout(() => void load(), 0);
@@ -55,14 +57,14 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
       setNotice(okMessage);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed');
+      setError(e instanceof Error ? e.message : t('common.actionFailed'));
     }
   }
 
   async function createAdmin(e: React.FormEvent) {
     e.preventDefault();
     if (password !== confirmPassword) {
-      setError('Passwords do not match');
+      setError(t('admins.passwordsMismatch'));
       return;
     }
     await run(
@@ -71,7 +73,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
           method: 'POST',
           body: { name, email, password },
         }),
-      'Admin account created',
+      t('admins.adminCreated'),
     );
     setName('');
     setEmail('');
@@ -84,7 +86,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
     const activating = !admin.isActive;
     if (
       !activating &&
-      !window.confirm(`Deactivate "${admin.name}"? They will no longer be able to sign in.`)
+      !window.confirm(t('admins.deactivateConfirm', { name: admin.name }))
     ) {
       return;
     }
@@ -94,7 +96,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
           method: 'PATCH',
           body: { isActive: activating },
         }),
-      activating ? 'Admin activated' : 'Admin deactivated',
+      activating ? t('admins.adminActivated') : t('admins.adminDeactivated'),
     );
   }
 
@@ -117,7 +119,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
       router.push('/login');
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Transfer failed');
+      setError(err instanceof Error ? err.message : t('admins.transferFailed'));
       setTransferring(false);
     }
   }
@@ -125,12 +127,12 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
   return (
     <div>
       <div className="flex items-center justify-between">
-        <span className="text-sm text-slate-500">Administrator accounts and ownership.</span>
+        <span className="text-sm text-slate-500">{t('admins.subtitle')}</span>
         <button
           onClick={() => setShowForm((v) => !v)}
           className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600"
         >
-          {showForm ? 'Close form' : 'New admin'}
+          {showForm ? t('admins.closeForm') : t('admins.newAdmin')}
         </button>
       </div>
 
@@ -140,7 +142,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
             <input
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Full name"
+              placeholder={t('admins.fullName')}
               required
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
@@ -148,7 +150,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
               type="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
+              placeholder={t('common.email')}
               required
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
@@ -156,7 +158,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Password (min 8 characters)"
+              placeholder={t('admins.passwordMin')}
               required
               minLength={8}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
@@ -165,14 +167,14 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
               type="password"
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="Confirm password"
+              placeholder={t('admins.confirmPassword')}
               required
               minLength={8}
               className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
           </div>
           <button className="rounded-lg bg-brand-500 px-4 py-2 text-sm font-semibold text-ink hover:bg-brand-600">
-            Create admin
+            {t('admins.createAdmin')}
           </button>
         </form>
       )}
@@ -184,10 +186,10 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
         <table className="w-full min-w-[560px] divide-y divide-slate-200 text-sm">
           <thead className="bg-slate-50 text-left text-xs uppercase text-slate-500">
             <tr>
-              <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Email</th>
-              <th className="px-4 py-3">Status</th>
-              <th className="px-4 py-3">Created</th>
+              <th className="px-4 py-3">{t('common.name')}</th>
+              <th className="px-4 py-3">{t('common.email')}</th>
+              <th className="px-4 py-3">{t('common.status')}</th>
+              <th className="px-4 py-3">{t('admins.created')}</th>
               <th className="px-4 py-3" />
             </tr>
           </thead>
@@ -198,7 +200,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
                   {admin.name}
                   {admin.isOwner && (
                     <span className="ml-2 rounded-full bg-purple-100 px-2 py-0.5 text-xs font-medium text-purple-700">
-                      Owner
+                      {t('shell.owner')}
                     </span>
                   )}
                 </td>
@@ -209,7 +211,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
                       admin.isActive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                     }`}
                   >
-                    {admin.isActive ? 'Active' : 'Deactivated'}
+                    {admin.isActive ? t('common.active') : t('common.deactivated')}
                   </span>
                 </td>
                 <td className="px-4 py-3 text-slate-500">
@@ -225,7 +227,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
                           : 'border-green-200 text-green-700 hover:bg-green-50'
                       }`}
                     >
-                      {admin.isActive ? 'Deactivate' : 'Activate'}
+                      {admin.isActive ? t('common.deactivate') : t('common.activate')}
                     </button>
                   )}
                 </td>
@@ -234,7 +236,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
             {admins.length === 0 && (
               <tr>
                 <td colSpan={5} className="px-4 py-6 text-center text-slate-500">
-                  No admin accounts found.
+                  {t('admins.noAdmins')}
                 </td>
               </tr>
             )}
@@ -247,23 +249,20 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
           onClick={() => setShowTransfer((v) => !v)}
           className="text-sm font-semibold text-slate-700 hover:text-slate-900"
         >
-          {showTransfer ? 'Cancel ownership transfer' : 'Transfer ownership…'}
+          {showTransfer ? t('admins.cancelTransfer') : t('admins.transferOwnership')}
         </button>
 
         {showTransfer && (
           <form onSubmit={transferOwnership} className="mt-4 space-y-3">
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-              Transferring ownership makes the selected admin the new platform Owner.
-              Your current Owner account will be <strong>deactivated immediately</strong> and
-              you will be signed out. This cannot be undone by you — only the new Owner can
-              manage accounts afterwards.
+              {t('admins.transferWarning')}
             </div>
             <div className="grid gap-3 md:grid-cols-2">
               <input
                 type="email"
                 value={transferEmail}
                 onChange={(e) => setTransferEmail(e.target.value)}
-                placeholder="New owner's email"
+                placeholder={t('admins.newOwnerEmail')}
                 required
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
@@ -271,7 +270,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
                 type="password"
                 value={transferPassword}
                 onChange={(e) => setTransferPassword(e.target.value)}
-                placeholder="Your current password"
+                placeholder={t('admins.currentPassword')}
                 required
                 className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
               />
@@ -279,7 +278,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
             <input
               value={transferConfirm}
               onChange={(e) => setTransferConfirm(e.target.value)}
-              placeholder='Type TRANSFER to confirm'
+              placeholder={t('admins.transferConfirmPlaceholder')}
               required
               className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm md:w-72"
             />
@@ -287,7 +286,7 @@ export default function AdminsManager({ currentUserId }: { currentUserId: string
               disabled={transferring || transferConfirm !== 'TRANSFER'}
               className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:opacity-40"
             >
-              {transferring ? 'Transferring…' : 'Transfer ownership'}
+              {transferring ? t('admins.transferring') : t('admins.transferBtn')}
             </button>
           </form>
         )}

@@ -3,9 +3,11 @@ import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { Button, FormError, Input } from '../../src/components/ui';
+import { LanguagePicker } from '../../src/components/language';
 import { VehiclePicker } from '../../src/components/VehiclePicker';
 import { AuthScaffold } from '../../src/features/auth/AuthScaffold';
 import { useAuth } from '../../src/lib/auth';
+import { useI18n } from '../../src/lib/i18n';
 import {
   useTheme,
   useThemedStyles,
@@ -17,6 +19,7 @@ import { validateRegister, type FieldErrors } from '../../src/lib/validation';
 export default function RegisterScreen() {
   const { register } = useAuth();
   const { colors } = useTheme();
+  const { t, language } = useI18n();
   const styles = useThemedStyles(makeStyles);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -38,7 +41,7 @@ export default function RegisterScreen() {
       confirmPassword,
       vehicleModelId: vehicle?.id ?? '',
     };
-    const fieldErrors = validateRegister(values);
+    const fieldErrors = validateRegister(values, t);
     setErrors(fieldErrors);
     setFormError(null);
     if (Object.keys(fieldErrors).length > 0) return;
@@ -49,6 +52,7 @@ export default function RegisterScreen() {
         name: name.trim(),
         password,
         vehicleModelId: vehicle!.id,
+        preferredLanguage: language,
         ...(email.trim() ? { email: email.trim() } : {}),
         ...(phone.trim() ? { phone: phone.trim().replace(/[\s\-()]/g, '') } : {}),
       });
@@ -57,7 +61,7 @@ export default function RegisterScreen() {
       setFormError(
         error instanceof Error
           ? error.message
-          : 'Registration failed. Try again.',
+          : t('auth.registrationFailed'),
       );
     } finally {
       setLoading(false);
@@ -66,12 +70,14 @@ export default function RegisterScreen() {
 
   return (
     <AuthScaffold
-      title="Create account"
-      subtitle="Register as a driver and tell us about your vehicle"
+      title={t('auth.createAccount')}
+      subtitle={t('auth.registerSubtitle')}
     >
+      <LanguagePicker compact />
+      <View style={{ height: 8 }} />
       <FormError message={formError} />
       <Input
-        label="Full name"
+        label={t('auth.fullName')}
         value={name}
         onChangeText={setName}
         autoCapitalize="words"
@@ -80,7 +86,7 @@ export default function RegisterScreen() {
         error={errors.name}
       />
       <Input
-        label="Email (optional if phone provided)"
+        label={t('auth.emailOptional')}
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
@@ -90,7 +96,7 @@ export default function RegisterScreen() {
         error={errors.email}
       />
       <Input
-        label="Phone (optional if email provided)"
+        label={t('auth.phoneOptional')}
         value={phone}
         onChangeText={setPhone}
         autoComplete="tel"
@@ -100,7 +106,7 @@ export default function RegisterScreen() {
       />
       {errors.contact ? <FormError message={errors.contact} /> : null}
       <Input
-        label="Password"
+        label={t('auth.password')}
         value={password}
         onChangeText={setPassword}
         secureTextEntry
@@ -109,7 +115,7 @@ export default function RegisterScreen() {
         error={errors.password}
       />
       <Input
-        label="Confirm password"
+        label={t('auth.confirmPassword')}
         value={confirmPassword}
         onChangeText={setConfirmPassword}
         secureTextEntry
@@ -118,7 +124,7 @@ export default function RegisterScreen() {
         error={errors.confirmPassword}
       />
 
-      <Text style={styles.vehicleLabel}>Your vehicle</Text>
+      <Text style={styles.vehicleLabel}>{t('auth.yourVehicle')}</Text>
       <Pressable
         style={[styles.vehicleButton, errors.vehicle && styles.vehicleError]}
         onPress={() => setPickerVisible(true)}
@@ -135,14 +141,14 @@ export default function RegisterScreen() {
         >
           {vehicle
             ? `${vehicle.brand.name} ${vehicle.name}`
-            : 'Select brand & model'}
+            : t('auth.selectBrandModel')}
         </Text>
         {vehicle ? (
           <Pressable
             onPress={() => setVehicle(null)}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Clear vehicle selection"
+            accessibilityLabel={t('auth.clearVehicle')}
           >
             <Ionicons name="close-circle" size={20} color={colors.muted} />
           </Pressable>
@@ -155,10 +161,11 @@ export default function RegisterScreen() {
       ) : null}
 
       <View style={{ height: 8 }} />
-      <Button title="Create account" onPress={handleSubmit} loading={loading} />
+      <Button title={t('auth.createAccount')} onPress={handleSubmit} loading={loading} />
       <Link href="/(auth)/login" style={styles.link}>
         <Text style={styles.linkText}>
-          Already have an account? <Text style={styles.linkBold}>Sign in</Text>
+          {t('auth.alreadyHaveAccount')}{' '}
+          <Text style={styles.linkBold}>{t('auth.signIn')}</Text>
         </Text>
       </Link>
 
