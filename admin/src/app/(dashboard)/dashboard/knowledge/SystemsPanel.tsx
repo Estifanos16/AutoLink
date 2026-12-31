@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { onCategoriesChanged } from '@/lib/category-events';
+import { localizedText } from '@/lib/record-label';
 import { useI18n } from '@/lib/i18n';
 import type { CategoryOption, Paged, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
@@ -527,7 +528,7 @@ export default function SystemsPanel() {
               <tbody className="divide-y divide-slate-100">
                 {systems.map((s) => (
                   <tr key={s.id}>
-                    <td className="px-4 py-3 font-medium">{s.name}</td>
+                    <td className="px-4 py-3 font-medium">{localizedText(s.name, s.translations, lang, 'name')}</td>
                     <td className="px-4 py-3 text-slate-500">{s.slug}</td>
                     <td className="px-4 py-3 text-slate-600">{categoryLabel(s.category) || t('common.dash')}</td>
                     <td className="px-4 py-3 text-slate-600">{s.componentCount}</td>

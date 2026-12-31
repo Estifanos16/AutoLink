@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { useI18n } from '@/lib/i18n';
+import { localizedText } from '@/lib/record-label';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import type { MediaAsset, Paged } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
@@ -11,7 +12,7 @@ const TYPES = ['IMAGE', 'DIAGRAM', 'VIDEO', 'AUDIO', 'DOCUMENT'] as const;
 
 export default function MediaPanel() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [media, setMedia] = useState<MediaAsset[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -178,7 +179,7 @@ export default function MediaPanel() {
                   <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">{m.type}</span>
                 </td>
                 <td className="max-w-xs px-4 py-3">
-                  <p className="truncate font-medium">{m.title ?? m.url}</p>
+                  <p className="truncate font-medium">{localizedText(m.title, m.translations, lang, 'title') || m.url}</p>
                   <p className="truncate text-xs text-slate-400">{m.url}</p>
                 </td>
                 <td className="px-4 py-3 text-slate-600">{m.license ?? t('common.dash')}</td>

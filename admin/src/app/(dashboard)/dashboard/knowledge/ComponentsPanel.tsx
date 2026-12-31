@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { useI18n } from '@/lib/i18n';
+import { localizedText } from '@/lib/record-label';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import type { Component, Paged, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
 
 export default function ComponentsPanel() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   const [components, setComponents] = useState<Component[]>([]);
   const [systemFilter, setSystemFilter] = useState('');
@@ -110,7 +111,7 @@ export default function ComponentsPanel() {
           <LangTabs value={formLang} onChange={setFormLang} />
           <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls} required>
             {systems.map((s) => (
-              <option key={s.id} value={s.id}>{s.name}</option>
+              <option key={s.id} value={s.id}>{localizedText(s.name, s.translations, lang, 'name')}</option>
             ))}
           </select>
         </div>
@@ -139,7 +140,7 @@ export default function ComponentsPanel() {
         <select value={systemFilter} onChange={(e) => setSystemFilter(e.target.value)} className={inputCls}>
           <option value="">{t('knowledge.components.allSystems')}</option>
           {systems.map((s) => (
-            <option key={s.id} value={s.id}>{s.name}</option>
+            <option key={s.id} value={s.id}>{localizedText(s.name, s.translations, lang, 'name')}</option>
           ))}
         </select>
       </div>
@@ -163,7 +164,7 @@ export default function ComponentsPanel() {
           <tbody className="divide-y divide-slate-100">
             {components.map((c) => (
               <tr key={c.id}>
-                <td className="px-4 py-3 font-medium">{c.name}</td>
+                <td className="px-4 py-3 font-medium">{localizedText(c.name, c.translations, lang, 'name')}</td>
                 <td className="px-4 py-3 text-slate-600">{c.system.name}</td>
                 <td className="px-4 py-3 text-slate-600">{c.purpose ?? t('common.dash')}</td>
                 <td className="px-4 py-3 text-slate-600">{c.location ?? t('common.dash')}</td>
