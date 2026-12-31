@@ -75,6 +75,7 @@ export interface SystemEntry {
   categoryKey?: string | null;
   isActive: boolean;
   componentCount: number;
+  translations?: { language: string; name: string | null }[];
 }
 
 export interface SystemDetail extends SystemEntry {
@@ -92,6 +93,13 @@ export interface Component {
   system: { id: string; name: string };
   procedureCount: number;
   problemCount: number;
+  translations?: {
+    language: string;
+    name: string | null;
+    description?: string | null;
+    purpose?: string | null;
+    location?: string | null;
+  }[];
 }
 
 export interface Procedure {
@@ -110,6 +118,13 @@ export interface Procedure {
   system: { id: string; name: string } | null;
   component: { id: string; name: string } | null;
   vehicles: VehicleRef[];
+  translations?: {
+    language: string;
+    title: string | null;
+    summary?: string | null;
+    content?: string | null;
+    safetyNotes?: string | null;
+  }[];
 }
 
 export interface Problem {
@@ -130,6 +145,11 @@ export interface Problem {
   system: { id: string; name: string } | null;
   component: { id: string; name: string } | null;
   vehicles: VehicleRef[];
+  translations?: {
+    language: string;
+    title: string | null;
+    summary?: string | null;
+  }[];
 }
 
 export interface MediaAsset {
@@ -145,6 +165,12 @@ export interface MediaAsset {
   ownerType: string | null;
   ownerId: string | null;
   isActive: boolean;
+  translations?: {
+    language: string;
+    title: string | null;
+    description?: string | null;
+    altText?: string | null;
+  }[];
 }
 
 export interface DatasetSource {

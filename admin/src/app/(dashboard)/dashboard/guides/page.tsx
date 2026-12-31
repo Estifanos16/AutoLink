@@ -4,6 +4,7 @@ import { Fragment, useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { onCategoriesChanged } from '@/lib/category-events';
 import { useI18n } from '@/lib/i18n';
+import { localizedText } from '@/lib/record-label';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import { inputCls } from '@/lib/knowledge';
 import type { CategoryOption } from '@/lib/knowledge';
@@ -25,6 +26,7 @@ interface Guide {
   publishedAt: string | null;
   updatedAt: string;
   vehicles: GuideVehicle[];
+  translations?: { language: string; title: string | null; summary?: string | null; content?: string | null }[];
 }
 
 interface ModelOption {
@@ -306,7 +308,7 @@ export default function GuidesPage() {
               <Fragment key={g.id}>
               <tr>
                 <td className="px-4 py-3">
-                  <p className="font-medium">{g.title}</p>
+                  <p className="font-medium">{localizedText(g.title, g.translations, lang, 'title')}</p>
                   <p className="text-xs text-slate-400">/{g.slug}</p>
                 </td>
                 <td className="px-4 py-3 text-slate-600">

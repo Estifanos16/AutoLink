@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useApi } from '@/lib/client-api';
 import { useI18n } from '@/lib/i18n';
+import { localizedText } from '@/lib/record-label';
 import { LangTabs, type ContentLang } from '@/components/lang-tabs';
 import type { Paged, Problem, SystemEntry } from '@/lib/knowledge';
 import { badgeCls, btnCls, btnGhostCls, inputCls } from '@/lib/knowledge';
@@ -25,7 +26,7 @@ const list = (v: string) =>
 
 export default function ProblemsPanel() {
   const api = useApi();
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const [problems, setProblems] = useState<Problem[]>([]);
   const [systems, setSystems] = useState<SystemEntry[]>([]);
   const [models, setModels] = useState<ModelOption[]>([]);
@@ -199,7 +200,7 @@ export default function ProblemsPanel() {
               <select value={systemId} onChange={(e) => setSystemId(e.target.value)} className={inputCls}>
                 <option value="">{t('knowledge.procedures.noSystem')}</option>
                 {systems.map((s) => (
-                  <option key={s.id} value={s.id}>{s.name}</option>
+                  <option key={s.id} value={s.id}>{localizedText(s.name, s.translations, lang, 'name')}</option>
                 ))}
               </select>
             </div>
@@ -259,7 +260,7 @@ export default function ProblemsPanel() {
           <div key={p.id} className="card p-4 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <p className="font-medium text-slate-900">{p.title}</p>
+                <p className="font-medium text-slate-900">{localizedText(p.title, p.translations, lang, 'title')}</p>
                 {severityBadge(p.severity)}
               </div>
               <div className="flex items-center gap-2">
