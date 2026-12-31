@@ -29,6 +29,21 @@ export interface CategoryOption {
   language: LanguageCode;
 }
 
+/**
+ * Backward compatibility: category endpoints returned `{data: string[]}`
+ * before localization. Clients that predate the `{value, label, language}`
+ * options shape never send a `lang` query parameter, so its absence selects
+ * the legacy string-array response. New clients always pass `lang`.
+ */
+export function isLegacyCategoryRequest(query: unknown): boolean {
+  return (query as Record<string, unknown> | null | undefined)?.lang === undefined;
+}
+
+/** Strip options down to the legacy canonical-value string array. */
+export function legacyCategoryValues(options: CategoryOption[]): string[] {
+  return options.map((o) => o.value);
+}
+
 export interface ManagedCategory {
   category: string;
   usageCount: number;

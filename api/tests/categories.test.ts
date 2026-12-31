@@ -203,6 +203,26 @@ describe('category translation management', () => {
     expect(detailEn.json().categoryKey).toBe(SYS_CAT);
   });
 
+  it('serves the legacy string-array contract when lang is omitted', async () => {
+    // Pre-localization clients (old mobile APKs, old admin dashboard) call
+    // the categories endpoints without `lang` and expect string arrays.
+    const sysCats = await inject({
+      method: 'GET',
+      url: '/api/v1/knowledge/systems/categories',
+    });
+    expect(sysCats.statusCode).toBe(200);
+    expect(sysCats.json().data).toContain(SYS_CAT);
+    expect(typeof sysCats.json().data[0]).toBe('string');
+
+    const guideCats = await inject({
+      method: 'GET',
+      url: '/api/v1/guides/categories',
+    });
+    expect(guideCats.statusCode).toBe(200);
+    expect(guideCats.json().data).toContain(GUIDE_CAT);
+    expect(typeof guideCats.json().data[0]).toBe('string');
+  });
+
   it('localizes guide categories independently', async () => {
     await inject({
       method: 'PUT',

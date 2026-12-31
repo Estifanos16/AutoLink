@@ -3,7 +3,11 @@ import { Prisma, Role } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { availableLanguages, DEFAULT_LANGUAGE } from '../lib/i18n.js';
-import { listCategoryOptions } from '../lib/categories.js';
+import {
+  isLegacyCategoryRequest,
+  legacyCategoryValues,
+  listCategoryOptions,
+} from '../lib/categories.js';
 import { langQuerySchema } from '../schemas/knowledge.js';
 import { syncTranslations } from '../lib/translations.js';
 import { jsonSchema, paginationMeta } from '../lib/json-schema.js';
@@ -115,14 +119,20 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
           properties: {
             data: {
               type: 'array',
+              // Legacy clients (no `lang` param) receive plain strings.
               items: {
-                type: 'object',
-                properties: {
-                  value: { type: 'string' },
-                  label: { type: 'string' },
-                  language: { type: 'string' },
-                },
-                required: ['value', 'label', 'language'],
+                anyOf: [
+                  { type: 'string' },
+                  {
+                    type: 'object',
+                    properties: {
+                      value: { type: 'string' },
+                      label: { type: 'string' },
+                      language: { type: 'string' },
+                    },
+                    required: ['value', 'label', 'language'],
+                  },
+                ],
               },
             },
           },
@@ -134,12 +144,13 @@ export async function adminGuideRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
+      const legacy = isLegacyCategoryRequest(request.query);
       const { lang } = z.object({ lang: langQuerySchema }).parse(request.query ?? {});
-      const data = await listCategoryOptions('guide', {
+      const options = await listCategoryOptions('guide', {
         lang: lang ?? DEFAULT_LANGUAGE,
         includeManaged: true,
       });
-      return { data };
+      return { data: legacy ? legacyCategoryValues(options) : options };
     },
   });
 

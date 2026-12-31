@@ -57,6 +57,8 @@ import { syncTranslations } from '../lib/translations.js';
 import {
   deleteCategoryTranslations,
   isCategoryScope,
+  isLegacyCategoryRequest,
+  legacyCategoryValues,
   listCategoryOptions,
   listManagedCategories,
   upsertCategoryTranslation,
@@ -275,14 +277,20 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
           properties: {
             data: {
               type: 'array',
+              // Legacy clients (no `lang` param) receive plain strings.
               items: {
-                type: 'object',
-                properties: {
-                  value: { type: 'string' },
-                  label: { type: 'string' },
-                  language: { type: 'string' },
-                },
-                required: ['value', 'label', 'language'],
+                anyOf: [
+                  { type: 'string' },
+                  {
+                    type: 'object',
+                    properties: {
+                      value: { type: 'string' },
+                      label: { type: 'string' },
+                      language: { type: 'string' },
+                    },
+                    required: ['value', 'label', 'language'],
+                  },
+                ],
               },
             },
           },
@@ -294,12 +302,13 @@ export async function adminKnowledgeRoutes(app: FastifyInstance): Promise<void> 
       },
     },
     handler: async (request) => {
+      const legacy = isLegacyCategoryRequest(request.query);
       const { lang } = z.object({ lang: langQuerySchema }).parse(request.query ?? {});
-      const data = await listCategoryOptions('system', {
+      const options = await listCategoryOptions('system', {
         lang: lang ?? DEFAULT_LANGUAGE,
         includeManaged: true,
       });
-      return { data };
+      return { data: legacy ? legacyCategoryValues(options) : options };
     },
   });
 

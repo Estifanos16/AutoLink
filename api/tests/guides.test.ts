@@ -124,12 +124,23 @@ describe('public guides', () => {
     await createGuide({ category: 'maintenance' });
     await createGuide({ category: 'draft-cat', isPublished: false, publishedAt: null });
 
-    const res = await app.inject({ method: 'GET', url: '/api/v1/guides/categories' });
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/guides/categories?lang=en',
+    });
     expect(res.statusCode).toBe(200);
     expect(res.json().data.map((c: { value: string }) => c.value).sort()).toEqual([
       'maintenance',
       'troubleshooting',
     ]);
+
+    // Legacy contract: no `lang` param returns plain canonical strings.
+    const legacy = await app.inject({
+      method: 'GET',
+      url: '/api/v1/guides/categories',
+    });
+    expect(legacy.statusCode).toBe(200);
+    expect(legacy.json().data.sort()).toEqual(['maintenance', 'troubleshooting']);
   });
 
   it('combines search, category and pagination', async () => {

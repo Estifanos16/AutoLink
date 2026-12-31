@@ -19,7 +19,12 @@ import {
   paginatedGuidesResponse,
 } from '../schemas/guides.js';
 import { uuidSchema } from '../schemas/vehicles.js';
-import { listCategoryOptions, loadCategoryLabelMap } from '../lib/categories.js';
+import {
+  isLegacyCategoryRequest,
+  legacyCategoryValues,
+  listCategoryOptions,
+  loadCategoryLabelMap,
+} from '../lib/categories.js';
 import { langQuerySchema } from '../schemas/knowledge.js';
 
 const guideVehicleSelect = {
@@ -99,14 +104,20 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
           properties: {
             data: {
               type: 'array',
+              // Legacy clients (no `lang` param) receive plain strings.
               items: {
-                type: 'object',
-                properties: {
-                  value: { type: 'string' },
-                  label: { type: 'string' },
-                  language: { type: 'string' },
-                },
-                required: ['value', 'label', 'language'],
+                anyOf: [
+                  { type: 'string' },
+                  {
+                    type: 'object',
+                    properties: {
+                      value: { type: 'string' },
+                      label: { type: 'string' },
+                      language: { type: 'string' },
+                    },
+                    required: ['value', 'label', 'language'],
+                  },
+                ],
               },
             },
           },
@@ -115,15 +126,16 @@ export async function guideRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
+      const legacy = isLegacyCategoryRequest(request.query);
       const { lang: langParam } = z
         .object({ lang: langQuerySchema })
         .parse(request.query ?? {});
       const lang = requestLang(request, langParam);
-      const data = await listCategoryOptions('guide', {
+      const options = await listCategoryOptions('guide', {
         lang,
         activeOnly: true,
       });
-      return { data };
+      return { data: legacy ? legacyCategoryValues(options) : options };
     },
   });
 

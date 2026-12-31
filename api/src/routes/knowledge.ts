@@ -52,7 +52,12 @@ import {
   toSystemDetailDto,
   toSystemDto,
 } from '../lib/knowledge.js';
-import { listCategoryOptions, loadCategoryLabelMap } from '../lib/categories.js';
+import {
+  isLegacyCategoryRequest,
+  legacyCategoryValues,
+  listCategoryOptions,
+  loadCategoryLabelMap,
+} from '../lib/categories.js';
 
 const paginated = (items: Record<string, unknown>) => ({
   type: 'object',
@@ -90,7 +95,12 @@ const categoryOptionJsonSchema = {
 const categoryOptionsResponse = {
   type: 'object',
   properties: {
-    data: { type: 'array', items: categoryOptionJsonSchema },
+    data: {
+      type: 'array',
+      // Legacy clients (no `lang` param) receive plain canonical strings;
+      // localized clients receive {value, label, language} options.
+      items: { anyOf: [{ type: 'string' }, categoryOptionJsonSchema] },
+    },
   },
   required: ['data'],
 } as const;
@@ -457,13 +467,14 @@ export async function knowledgeRoutes(app: FastifyInstance): Promise<void> {
       },
     },
     handler: async (request) => {
+      const legacy = isLegacyCategoryRequest(request.query);
       const { lang: langParam } = langOnlyQuery.parse(request.query ?? {});
       const lang = requestLang(request, langParam);
-      const data = await listCategoryOptions('system', {
+      const options = await listCategoryOptions('system', {
         lang,
         activeOnly: true,
       });
-      return { data };
+      return { data: legacy ? legacyCategoryValues(options) : options };
     },
   });
 
